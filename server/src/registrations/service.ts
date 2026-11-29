@@ -90,7 +90,8 @@ export async function registerForEvent(prisma: PrismaClient, { eventId, particip
         const locked = await tx.$queryRaw<LockedEventRow[]>`
           SELECT "id", "title", "description", "startsAt", "location", "capacity"
           FROM "events"
-          WHERE "id" = ${eventId}::uuid`; // LAB6-CX SIMULATED DEFECT: row lock removed (TA controlled exercise, BR-03)
+          WHERE "id" = ${eventId}::uuid
+          FOR UPDATE`;
         const event = locked[0];
         if (!event) throw new RegistrationError("NOT_FOUND", "Event not found.");
 
