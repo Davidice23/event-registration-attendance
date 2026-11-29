@@ -41,7 +41,7 @@ PostgreSQL: Users, Sessions, Events, Registrations
 
 **ที่นั่งสุดท้าย:** ใช้ transaction เดียวที่ `READ COMMITTED` ล็อกแถว Event ด้วย `SELECT … FOR UPDATE` ก่อน แล้วใช้ **คำสั่งแยกหลังได้ lock** เพื่อตรวจซ้ำและนับ Registration; ทุกการสมัครใช้เส้นทางล็อกเดียวกัน นับแล้วจึง insert และตอบ `201` หลัง commit เท่านั้น ใช้ parameterized SQL ใน connection ของ transaction เดียวกัน ดูลำดับและ error precedence ใน F-03. ไม่ใช้ mutex ในหน่วยความจำหรือค่าที่ UI แสดงเป็นตัวรับประกัน. อ้างอิง [PostgreSQL: transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html) และ [row-level locking](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
 
-**การต่อยอด:** Sprint 2 ต้องทำ migration ที่รักษาประวัติ cancellation และคงข้อจำกัดหนึ่ง active ต่อคู่ไว้ก่อนเปิด re-registration; ตัดสินรายละเอียดสถานะและ constraint ในสัญญา F-05/F-06 โดยให้การยกเลิกและแก้ capacity ใช้กติกาล็อกเดียวกัน. Sprint 3 เช็กชื่ออ้างอิง Registration และสรุปยอดภายใต้ ownership เดิม ยังไม่เพิ่ม schema สำหรับงานเหล่านี้ใน Sprint 1
+**การต่อยอด Sprint 2 (PR #54):** [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md) กำหนด migration เพิ่มสถานะและประวัติ cancellation, partial unique index จำกัดหนึ่ง ACTIVE ต่อคู่ และ cutoff `registrationClosesAt ?? startsAt`; สมัคร ยกเลิก และแก้ capacity ต้องใช้ Event row lock ร่วมกัน. หลังมี CANCELLED ใช้ recovery แบบ roll-forward. รายละเอียด migration และ tests ยังต้อง implement และพิสูจน์จริง; ตารางข้างต้นเป็น Sprint 1 baseline ไม่ใช่ schema ที่เปลี่ยนแล้ว. Sprint 3 เช็กชื่ออ้างอิง Registration และสรุปยอดภายใต้ ownership เดิม.
 
 ## 3. UI, การยืนยันตัวตน และสิทธิ์
 
