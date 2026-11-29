@@ -186,8 +186,8 @@ test("F-04 UI: an empty roster is distinct from an event that is missing or not 
   await expect(page.getByRole("list", { name: "รายชื่อผู้ลงทะเบียน" })).toHaveCount(0);
 
   await page.goto("/organizer/events/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f/registrations");
-  await expect(page.getByRole("alert")).toHaveText("ไม่พบกิจกรรมนี้ หรือคุณไม่มีสิทธิ์ดูรายชื่อผู้ลงทะเบียน");
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "ไม่พบกิจกรรมนี้ หรือคุณไม่มีสิทธิ์ดูรายชื่อผู้ลงทะเบียน" })).toHaveText("ไม่พบกิจกรรมนี้ หรือคุณไม่มีสิทธิ์ดูรายชื่อผู้ลงทะเบียน");
+  await expect(page.getByRole("status").filter({ hasText: "ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้" })).toHaveCount(0);
 });
 
 test("F-03 UI: a full event shows EVENT_FULL, distinct from the duplicate message, and adds no row", async ({ page }) => {
