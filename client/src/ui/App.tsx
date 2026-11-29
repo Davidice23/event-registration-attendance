@@ -5,6 +5,7 @@ import { LoginForm } from "./LoginForm";
 import { EventWorkspace } from "./EventWorkspace";
 import { MyRegistrations } from "./MyRegistrations";
 import { OrganizerRoster } from "./OrganizerRoster";
+import { BrandMark } from "./BrandMark";
 
 type ApiStatus = "checking" | "available" | "unavailable";
 const ORGANIZER_ROSTER_PATH = /^\/organizer\/events\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/registrations$/i;
@@ -97,8 +98,8 @@ export function App() {
     <main className="page-shell">
       <header className="topbar">
         <div className="brand-section">
-          <span className="brand-mark" aria-hidden="true">ER</span>
-          <span>Event Registration</span>
+          <BrandMark />
+          <span className="brand-name">Event Registration</span>
         </div>
 
         {currentUser?.role === "ORGANIZER" && (
