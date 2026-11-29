@@ -664,6 +664,117 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     }
   }, 20_000);
 
+  // Third planned Sprint 2 concurrency pair (contract v1.0; Issue #55): registration vs cancellation.
+  // The lock order between the two waiters is not controlled, so each case lists every outcome the
+  // contract allows and checks the invariants that must hold in either order.
+  it.each([
+    {
+      label: "another participant registers for the last seat while A cancels",
+      registrant: "B" as const,
+      allowed: [
+        { cancel: 200, register: 201, registerCode: null, active: ["B"] },          // cancel committed first: seat freed
+        { cancel: 200, register: 409, registerCode: "EVENT_FULL", active: [] },      // register locked first: still full
+      ],
+    },
+    {
+      label: "A re-registers while cancelling the same registration",
+      registrant: "A" as const,
+      allowed: [
+        { cancel: 200, register: 201, registerCode: null, active: ["A"] },                // cancel first: new ACTIVE row for A
+        { cancel: 200, register: 409, registerCode: "ALREADY_REGISTERED", active: [] },   // register first: duplicate, then cancelled
+      ],
+    },
+  ])("S2-AC01 / S2-AC02 concurrency: registration vs cancellation on the Event lock — $label", async ({ registrant, allowed }) => {
+    // Capacity 1 and A already ACTIVE, so the event is full until A's cancellation commits.
+    const event = await createEvent(1, "Register vs cancel");
+    const target = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    const registrantId = registrant === "A" ? participantA : participantB;
+    const registrantCookie = registrant === "A" ? cookieA : cookieB;
+
+    const tag = `regcancel-${registrant}-${process.pid}-${Date.now()}`;
+    const appCancel = await startApp(`${tag}-cancel`);
+    const appRegister = await startApp(`${tag}-register`);
+    const controller = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-controller` });
+    const observer = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-observer` });
+    let controllerOpen = false;
+
+    try {
+      await Promise.all([controller.connect(), observer.connect()]);
+      const controllerPid: number = (await controller.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+      await controller.query("BEGIN");
+      controllerOpen = true;
+      expect((await controller.query(`SELECT 1 FROM "events" WHERE "id" = $1 FOR UPDATE`, [event.id])).rowCount).toBe(1);
+
+      const pendingCancel = cancel(appCancel, target.id, cookieA);
+      const pendingRegister = register(appRegister, event.id, registrantCookie);
+
+      // Both requests must be waiting on the controller's Event lock: directly, or queued behind each other.
+      type Waiter = { pid: number; application_name: string; query: string; wait_event_type: string | null; blockers: number[] };
+      let waiters: Waiter[] = [];
+      const reachesController = (start: Waiter) => {
+        const byPid = new Map(waiters.map(w => [w.pid, w]));
+        const seen = new Set<number>();
+        const queue = [...start.blockers];
+        while (queue.length) {
+          const pid = queue.shift()!;
+          if (pid === controllerPid) return true;
+          if (seen.has(pid) || !byPid.has(pid)) continue;
+          seen.add(pid);
+          queue.push(...byPid.get(pid)!.blockers);
+        }
+        return false;
+      };
+      const isBlocked = (name: string) => {
+        const waiter = waiters.find(w => w.application_name === name);
+        return Boolean(waiter && waiter.wait_event_type === "Lock" && /FROM "events"[\s\S]*FOR UPDATE/.test(waiter.query) && reachesController(waiter));
+      };
+      const names = [`${tag}-cancel`, `${tag}-register`];
+      const deadline = Date.now() + 4_000; // below the service's 5 s lock_timeout
+      while (Date.now() < deadline) {
+        waiters = (await observer.query<Waiter>(
+          `SELECT pid, application_name, query, wait_event_type, pg_blocking_pids(pid) AS blockers
+             FROM pg_stat_activity WHERE application_name = ANY($1) AND state = 'active'`,
+          [names],
+        )).rows;
+        if (names.every(isBlocked)) break;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      for (const name of names) {
+        expect(isBlocked(name), `${name} is not blocked by the controller Event lock: ${JSON.stringify(waiters)}`).toBe(true);
+      }
+
+      await controller.query("ROLLBACK");
+      controllerOpen = false;
+      const [cancelResponse, registerResponse] = await Promise.all([pendingCancel, pendingRegister]);
+      const cancelBody = await cancelResponse.json();
+      const registerBody = await registerResponse.json();
+
+      const rows = await prisma.registration.findMany({ where: { eventId: event.id }, select: { id: true, participantId: true, status: true } });
+      const activeOwners = rows.filter(row => row.status === "ACTIVE").map(row => (row.participantId === participantA ? "A" : "B")).sort();
+      const observed = {
+        cancel: cancelResponse.status,
+        register: registerResponse.status,
+        registerCode: registerResponse.status === 201 ? null : registerBody.error.code,
+        active: activeOwners,
+      };
+      expect(allowed, `unexpected outcome ${JSON.stringify(observed)}`).toContainEqual(observed);
+
+      // Invariants in every order: the target row is CANCELLED and kept as history, ACTIVE never exceeds
+      // capacity, and no participant has more than one ACTIVE row for the event.
+      expect(cancelBody.data).toMatchObject({ id: target.id, status: "CANCELLED" });
+      expect(rows.find(row => row.id === target.id)?.status).toBe("CANCELLED");
+      expect(activeOwners.length).toBeLessThanOrEqual(event.capacity);
+      expect(new Set(activeOwners).size).toBe(activeOwners.length);
+      if (observed.register === 201) {
+        expect(registerBody.data.id).not.toBe(target.id);
+        expect(rows.find(row => row.id === registerBody.data.id)).toMatchObject({ participantId: registrantId, status: "ACTIVE" });
+      }
+    } finally {
+      if (controllerOpen) await controller.query("ROLLBACK").catch(() => undefined);
+      await Promise.allSettled([controller.end(), observer.end(), appCancel.close(), appRegister.close()]);
+    }
+  }, 20_000);
+
   it("T-10 / AC-10: denies anonymous/organizer/spoofing and keeps each participant's rows owner-scoped", async () => {
     const [eventA, eventB, target] = [await createEvent(5, "A's event"), await createEvent(5, "B's event"), await createEvent(5, "Target")];
     const regA = (await (await register(app, eventA.id, cookieA)).json()).data;
