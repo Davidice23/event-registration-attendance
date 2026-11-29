@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelRegistration, getMyRegistrations, UnknownOutcomeError, type MyRegistration } from "../api/registrations";
 import { AuthApiError } from "../api/auth";
 import { formatBangkokDate } from "./format";
+import { useFocusAfterAction } from "./focus";
 
 export function RegistrationCard({ registration, onCancel, disabled = false }: { registration: MyRegistration; onCancel?: (registration: MyRegistration) => void; disabled?: boolean }) {
   return (
@@ -33,6 +34,11 @@ export function MyRegistrations() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [uncertainId, setUncertainId] = useState<string | null>(null);
   const busy = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // QA-1: the cancel button disappears after a cancel, so move focus to the outcome instead of <body>.
+  const requestFocus = useFocusAfterAction(() => [feedbackRef.current, errorRef.current, headingRef.current]);
 
   const load = useCallback(async (checkId?: string): Promise<boolean> => {
     setIsLoading(true);
@@ -93,18 +99,19 @@ export function MyRegistrations() {
     } finally {
       busy.current = false;
       setPendingId(null);
+      requestFocus();
     }
   }
 
   return (
     <section className="dashboard-card" lang="th" aria-labelledby="my-registrations-heading">
       <p className="eyebrow" lang="en">Participant Workspace</p>
-      <h1 id="my-registrations-heading">กิจกรรมที่ฉันสมัคร</h1>
-      {feedback && <p role="status">{feedback}</p>}
+      <h1 id="my-registrations-heading" ref={headingRef} tabIndex={-1}>กิจกรรมที่ฉันสมัคร</h1>
+      {feedback && <p role="status" ref={feedbackRef} tabIndex={-1}>{feedback}</p>}
       {pendingId && <p role="status">กำลังตรวจสอบการยกเลิก…</p>}
       {uncertainId && !isLoading && !error && <button type="button" className="btn-secondary" onClick={() => void load(uncertainId)}>ตรวจสอบรายการอีกครั้ง</button>}
       {error && (
-        <div className="registration-check" role="alert">
+        <div className="registration-check" role="alert" ref={errorRef} tabIndex={-1}>
           <span>{error}</span>
           <button type="button" className="btn-secondary" onClick={() => void load(uncertainId ?? undefined)}>ลองโหลดอีกครั้ง</button>
         </div>
