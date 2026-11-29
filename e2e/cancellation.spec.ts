@@ -33,6 +33,27 @@ test("F-05: cancel and register again while preserving cancelled history", async
   await expect(page.getByRole("heading", { name: "รายการที่สมัครอยู่" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "ประวัติที่ยกเลิก" })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toHaveCount(2);
+
+  const activeSection = page.getByRole("region", { name: "รายการที่สมัครอยู่" });
+  const cancelledSection = page.getByRole("region", { name: "ประวัติที่ยกเลิก" });
+  const activeHeading = await activeSection.getByRole("heading").boundingBox();
+  const activeCard = await activeSection.locator("[data-registration-id]").filter({ hasText: title }).boundingBox();
+  const cancelledHeading = await cancelledSection.getByRole("heading").boundingBox();
+  const cancelledCard = await cancelledSection.locator("[data-registration-id]").filter({ hasText: title }).boundingBox();
+  expect(activeHeading).not.toBeNull();
+  expect(activeCard).not.toBeNull();
+  expect(cancelledHeading).not.toBeNull();
+  expect(cancelledCard).not.toBeNull();
+  expect(activeHeading!.y).toBeLessThan(activeCard!.y);
+  expect(cancelledHeading!.y).toBeGreaterThan(activeCard!.y + activeCard!.height);
+  expect(cancelledCard!.y).toBeGreaterThan(cancelledHeading!.y);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "docs/design/f05-cancellation-qa/desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByRole("heading", { name: "รายการที่สมัครอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ประวัติที่ยกเลิก" })).toBeVisible();
+  await page.screenshot({ path: "docs/design/f05-cancellation-qa/mobile-375.png", fullPage: true });
 });
 
 test("F-05: a lost response after commit triggers a read, not a second cancellation", async ({ page }) => {
@@ -124,5 +145,32 @@ test("F-05: a closed registration reports the rejection without retrying", async
   await expect(page.getByText("ปิดรับแล้ว ไม่สามารถยกเลิกการสมัครได้")).toBeVisible();
   await expect(page.getByRole("heading", { name: "รายการที่สมัครอยู่" })).toBeVisible();
   expect(posts).toBe(1);
+  expect(await countRegistrations(eventId, users.participantA)).toBe(1);
+});
+
+test("F-05: NOT_FOUND refreshes the current registration list without retrying cancellation", async ({ page }) => {
+  const title = "Cancellation Not Found Refresh";
+  const eventId = await createEvent(users.organizerA, title, 2);
+  await insertRegistration(eventId, users.participantA);
+  await signIn(page, "participantA");
+  await page.getByRole("link", { name: "รายการของฉัน" }).click();
+
+  let posts = 0;
+  let listReads = 0;
+  await page.route(CANCEL_POST, async route => {
+    posts += 1;
+    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND", message: "Registration not found." } }) });
+  });
+  await page.route(/\/api\/my\/registrations$/, async route => {
+    listReads += 1;
+    await route.continue();
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: `ยกเลิกการสมัคร ${title}` }).click();
+
+  await expect(page.getByText("ไม่พบรายการสมัครนี้ โหลดรายการล่าสุดแล้ว")).toBeVisible();
+  await expect(page.getByRole("button", { name: `ยกเลิกการสมัคร ${title}` })).toBeEnabled();
+  expect(posts).toBe(1);
+  expect(listReads).toBe(1); // One fresh read after NOT_FOUND; initial load was already complete.
   expect(await countRegistrations(eventId, users.participantA)).toBe(1);
 });

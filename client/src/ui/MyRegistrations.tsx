@@ -34,7 +34,7 @@ export function MyRegistrations() {
   const [uncertainId, setUncertainId] = useState<string | null>(null);
   const busy = useRef(false);
 
-  const load = useCallback(async (checkId?: string) => {
+  const load = useCallback(async (checkId?: string): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
@@ -50,9 +50,11 @@ export function MyRegistrations() {
           setFeedback(target.status === "CANCELLED" ? "ตรวจสอบแล้ว: รายการนี้ยกเลิกแล้ว" : "ตรวจสอบแล้ว: รายการนี้ยังสมัครอยู่ หากต้องการยกเลิกให้กดอีกครั้ง");
         }
       }
+      return true;
     } catch {
       setError("โหลดรายการของฉันไม่สำเร็จ");
       if (checkId) setUncertainId(checkId);
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -75,11 +77,15 @@ export function MyRegistrations() {
       } else if (cause instanceof AuthApiError) {
         const messages: Record<string, string> = {
           REGISTRATION_CLOSED: "ปิดรับแล้ว ไม่สามารถยกเลิกการสมัครได้",
-          NOT_FOUND: "ไม่พบรายการสมัครนี้ โปรดโหลดรายการอีกครั้ง",
           UNAUTHENTICATED: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง",
           FORBIDDEN: "บัญชีนี้ไม่มีสิทธิ์ยกเลิกรายการ",
         };
-        setFeedback(messages[cause.code] ?? "ไม่สามารถยกเลิกได้ โปรดตรวจสอบและลองใหม่");
+        if (cause.code === "NOT_FOUND") {
+          const refreshed = await load();
+          setFeedback(refreshed ? "ไม่พบรายการสมัครนี้ โหลดรายการล่าสุดแล้ว" : null);
+        } else {
+          setFeedback(messages[cause.code] ?? "ไม่สามารถยกเลิกได้ โปรดตรวจสอบและลองใหม่");
+        }
       } else {
         setUncertainId(registration.id);
         await load(registration.id);
@@ -103,19 +109,23 @@ export function MyRegistrations() {
           <button type="button" className="btn-secondary" onClick={() => void load(uncertainId ?? undefined)}>ลองโหลดอีกครั้ง</button>
         </div>
       )}
-      <div className="event-list" aria-live="polite">
+      <div className="registration-sections" aria-live="polite">
         {isLoading ? <p role="status">กำลังโหลดรายการของฉัน…</p>
           : error ? null
           : registrations.length === 0 ? <p>ยังไม่ได้สมัครกิจกรรมใด</p>
           : <>
-            <h2>รายการที่สมัครอยู่</h2>
-            {registrations.some(row => row.status === "ACTIVE") ? <ul className="registration-list" aria-label="รายการที่สมัคร">
-              {registrations.filter(row => row.status === "ACTIVE").map(registration => <RegistrationCard key={registration.id} registration={registration} onCancel={item => void handleCancel(item)} disabled={pendingId !== null || uncertainId !== null} />)}
-            </ul> : <p>ไม่มีรายการที่สมัครอยู่</p>}
-            <h2>ประวัติที่ยกเลิก</h2>
-            {registrations.some(row => row.status === "CANCELLED") ? <ul className="registration-list" aria-label="ประวัติที่ยกเลิก">
-              {registrations.filter(row => row.status === "CANCELLED").map(registration => <RegistrationCard key={registration.id} registration={registration} />)}
-            </ul> : <p>ไม่มีประวัติที่ยกเลิก</p>}
+            <section className="registration-section" aria-labelledby="active-registrations-heading">
+              <h2 id="active-registrations-heading">รายการที่สมัครอยู่</h2>
+              {registrations.some(row => row.status === "ACTIVE") ? <ul className="registration-list" aria-label="รายการที่สมัคร">
+                {registrations.filter(row => row.status === "ACTIVE").map(registration => <RegistrationCard key={registration.id} registration={registration} onCancel={item => void handleCancel(item)} disabled={pendingId !== null || uncertainId !== null} />)}
+              </ul> : <p>ไม่มีรายการที่สมัครอยู่</p>}
+            </section>
+            <section className="registration-section" aria-labelledby="cancelled-registrations-heading">
+              <h2 id="cancelled-registrations-heading">ประวัติที่ยกเลิก</h2>
+              {registrations.some(row => row.status === "CANCELLED") ? <ul className="registration-list" aria-label="ประวัติที่ยกเลิก">
+                {registrations.filter(row => row.status === "CANCELLED").map(registration => <RegistrationCard key={registration.id} registration={registration} />)}
+              </ul> : <p>ไม่มีประวัติที่ยกเลิก</p>}
+            </section>
           </>}
       </div>
     </section>
