@@ -505,16 +505,30 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       });
 
       // Prove both requests are blocked on the shared Event row lock before releasing it.
-      type Waiter = { application_name: string; query: string; wait_event_type: string | null; blockers: number[] };
+      type Waiter = { pid: number; application_name: string; query: string; wait_event_type: string | null; blockers: number[] };
       let waiters: Waiter[] = [];
       const deadline = Date.now() + 4_000; // below the service's 5s lock_timeout
+      // Each request must be waiting on the controller: directly, or behind the other request in the
+      // same Event tuple-lock queue (PostgreSQL reports the queued waiter as blocked by the first one).
+      const reachesController = (start: Waiter) => {
+        const byPid = new Map(waiters.map(w => [w.pid, w]));
+        const seen = new Set<number>();
+        const queue = [...start.blockers];
+        while (queue.length) {
+          const pid = queue.shift()!;
+          if (pid === controllerPid) return true;
+          if (seen.has(pid) || !byPid.has(pid)) continue;
+          seen.add(pid);
+          queue.push(...byPid.get(pid)!.blockers);
+        }
+        return false;
+      };
       const blockedOnEvent = () => waiters.length === 2
         && new Set(waiters.map(w => w.application_name)).size === 2
-        && waiters.every(w => w.wait_event_type === "Lock" && /FROM "events"[\s\S]*FOR UPDATE/.test(w.query))
-        && waiters.some(w => w.blockers.includes(controllerPid));
+        && waiters.every(w => w.wait_event_type === "Lock" && /FROM "events"[\s\S]*FOR UPDATE/.test(w.query) && reachesController(w));
       while (Date.now() < deadline) {
         waiters = (await observer.query<Waiter>(
-          `SELECT application_name, query, wait_event_type, pg_blocking_pids(pid) AS blockers
+          `SELECT pid, application_name, query, wait_event_type, pg_blocking_pids(pid) AS blockers
              FROM pg_stat_activity WHERE application_name IN ($1, $2) AND state = 'active'`,
           [`${tag}-register`, `${tag}-patch`],
         )).rows;
@@ -522,6 +536,10 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
         await new Promise(resolve => setTimeout(resolve, 25));
       }
       expect(blockedOnEvent(), `Lock contention not proven. Observed: ${JSON.stringify(waiters)}`).toBe(true);
+      for (const name of [`${tag}-register`, `${tag}-patch`]) {
+        const waiter = waiters.find(w => w.application_name === name);
+        expect(waiter && reachesController(waiter), `${name} is not blocked by the controller's Event lock`).toBe(true);
+      }
 
       await controller.query("ROLLBACK");
       controllerOpen = false;
