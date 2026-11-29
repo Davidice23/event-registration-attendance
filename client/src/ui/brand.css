@@ -197,6 +197,10 @@ body {
   outline-offset: 3px;
 }
 
+.form-group input {
+  min-height: 2.75rem;
+}
+
 .form-group input:focus-visible,
 .event-form input:focus-visible,
 .event-form textarea:focus-visible {
