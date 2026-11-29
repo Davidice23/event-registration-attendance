@@ -14,11 +14,12 @@ const UNCERTAIN = "ไม่แน่ใจว่าเช็กชื่อส�
 
 export function AttendanceSummaryView({ summary, loading, error }: { summary: AttendanceSummary | null; loading: boolean; error: string | null }) {
   return (
-    <section aria-labelledby="attendance-summary-heading">
+    <section aria-labelledby="attendance-summary-heading" aria-busy={loading}>
       <h2 id="attendance-summary-heading">สรุปการเข้าร่วม</h2>
-      {loading ? <p role="status">กำลังโหลดสรุปการเข้าร่วม…</p>
-        : error ? <p role="alert" className="login-error">{error}</p>
-        : summary && <dl>
+      {loading && !summary && <p role="status">กำลังโหลดสรุปการเข้าร่วม…</p>}
+      {loading && summary && <p role="status">กำลังอัปเดตสรุปการเข้าร่วม…</p>}
+      {error && <p role="alert" className="login-error">{error}</p>}
+      {summary && <dl>
           <div><dt>ผู้ลงทะเบียน ACTIVE</dt><dd>{summary.activeRegistrations}</dd></div>
           <div><dt>เช็กชื่อแล้ว</dt><dd>{summary.checkedIn}</dd></div>
           <div><dt>ยังไม่เช็กชื่อ</dt><dd>{summary.notCheckedIn}</dd></div>
@@ -52,19 +53,26 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryNotFound, setSummaryNotFound] = useState(false);
+  const [rosterNotFound, setRosterNotFound] = useState(false);
   const summaryRequest = useRef(0);
 
   const loadSummary = useCallback(async () => {
     const request = ++summaryRequest.current;
     setSummaryLoading(true);
     setSummaryError(null);
+    setSummaryNotFound(false);
     try {
       const result = await getAttendanceSummary(eventId);
       if (request === summaryRequest.current) setSummary(result);
-    } catch {
+    } catch (cause) {
       if (request === summaryRequest.current) {
-        setSummary(null);
-        setSummaryError("โหลดสรุปการเข้าร่วมไม่สำเร็จ กรุณาลองอีกครั้ง");
+        if (cause instanceof AuthApiError && cause.code === "NOT_FOUND") {
+          setSummary(null);
+          setSummaryNotFound(true);
+        } else {
+          setSummaryError("โหลดสรุปการเข้าร่วมไม่สำเร็จ กรุณาลองอีกครั้ง");
+        }
       }
     } finally {
       if (request === summaryRequest.current) setSummaryLoading(false);
@@ -74,11 +82,14 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setRosterNotFound(false);
     try {
       setEntries(await getOrganizerRoster(eventId));
     } catch (cause) {
       setEntries([]);
-      setError(cause instanceof AuthApiError && cause.code === "NOT_FOUND"
+      const notFound = cause instanceof AuthApiError && cause.code === "NOT_FOUND";
+      setRosterNotFound(notFound);
+      setError(notFound
         ? "ไม่พบกิจกรรมนี้ หรือคุณไม่มีสิทธิ์ดูรายชื่อผู้ลงทะเบียน"
         : "โหลดรายชื่อผู้ลงทะเบียนไม่สำเร็จ กรุณาลองอีกครั้ง");
     } finally {
@@ -117,11 +128,11 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
       <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดง เวลาที่สมัคร และสถานะเช็กชื่อของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">
         <button type="button" className="btn-secondary" onClick={onBack}>กลับไปกิจกรรมของฉัน</button>
-        {error && <button type="button" className="btn-secondary" onClick={() => void load()}>ลองโหลดอีกครั้ง</button>}
+        {error && !rosterNotFound && <button type="button" className="btn-secondary" onClick={() => void load()}>ลองโหลดอีกครั้ง</button>}
       </div>
       {feedback && <p role={feedback.tone} className={feedback.tone === "alert" ? "login-error" : "event-notice"}>{feedback.text}</p>}
-      <AttendanceSummaryView summary={summary} loading={summaryLoading} error={summaryError} />
-      {summaryError && <button type="button" className="btn-secondary" onClick={() => void loadSummary()}>ลองโหลดสรุปอีกครั้ง</button>}
+      {!rosterNotFound && !summaryNotFound && <AttendanceSummaryView summary={summary} loading={summaryLoading} error={summaryError} />}
+      {!rosterNotFound && !summaryNotFound && summaryError && <button type="button" className="btn-secondary" onClick={() => void loadSummary()}>ลองโหลดสรุปอีกครั้ง</button>}
       <div className="event-list" aria-live="polite">
         {isLoading ? <p role="status">กำลังโหลดรายชื่อผู้ลงทะเบียน…</p>
           : error ? <p role="alert" className="login-error">{error}</p>

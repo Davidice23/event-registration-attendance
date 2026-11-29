@@ -39,12 +39,17 @@ describe("F-08 attendance summary", () => {
     expect(html).toContain(`<dt>ที่นั่ง</dt><dd>${data.capacity}</dd>`);
   });
 
-  it("renders loading and error instead of stale counts", () => {
+  it("keeps the last counts visible during refresh and explains loading", () => {
     const loading = renderToStaticMarkup(createElement(AttendanceSummaryView, { summary: three, loading: true, error: null }));
+    expect(loading).toContain("กำลังอัปเดตสรุปการเข้าร่วม");
+    expect(loading).toContain(`<dd>${three.checkedIn}</dd>`);
+    expect(loading).toContain('aria-busy="true"');
+  });
+
+  it("keeps last known counts visible with an explicit refresh error", () => {
     const error = renderToStaticMarkup(createElement(AttendanceSummaryView, { summary: three, loading: false, error: "โหลดสรุปไม่สำเร็จ" }));
-    expect(loading).toContain("กำลังโหลดสรุปการเข้าร่วม");
     expect(error).toContain("โหลดสรุปไม่สำเร็จ");
     expect(error).toContain('role="alert"');
-    expect(error).not.toContain("<dd>");
+    expect(error).toContain(`<dd>${three.checkedIn}</dd>`);
   });
 });
