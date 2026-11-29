@@ -258,6 +258,8 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     const controller = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-controller` });
     const observer = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-observer` });
     let controllerOpen = false;
+    // Kept outside try so cleanup can wait for both requests even if an assertion fails mid-test.
+    let pending: Promise<Response>[] = [];
 
     try {
       await Promise.all([controller.connect(), observer.connect()]);
@@ -265,8 +267,9 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       controllerOpen = true;
       await controller.query(`LOCK TABLE "registrations" IN SHARE MODE`);
 
-      const pendingA = register(appA, event.id, cookieA);
-      const pendingB = register(appB, event.id, cookieB);
+      pending = [register(appA, event.id, cookieA), register(appB, event.id, cookieB)];
+      // A request that rejects before it is awaited must not surface as an unhandled rejection.
+      for (const request of pending) request.catch(() => undefined);
 
       // Wait until both request backends are blocked on a lock (insert or event row), below the 5s lock_timeout.
       let waiting = 0;
@@ -283,7 +286,7 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
 
       await controller.query("ROLLBACK");
       controllerOpen = false;
-      const responses = await Promise.all([pendingA, pendingB]);
+      const responses = await Promise.all(pending);
       const outcomes = await Promise.all(responses.map(async r => ({ status: r.status, body: await r.json() })));
 
       expect(outcomes.map(o => o.status).sort()).toEqual([201, 409]);
@@ -292,7 +295,9 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       expect(rows).toHaveLength(event.capacity);
       expect(rows.map(r => r.id)).toContain(seeded.id);
     } finally {
+      // Release the table lock first so blocked requests can finish, then wait for them before closing servers.
       if (controllerOpen) await controller.query("ROLLBACK").catch(() => undefined);
+      await Promise.allSettled(pending);
       await Promise.allSettled([controller.end(), observer.end(), appA.close(), appB.close()]);
     }
   }, 20_000);
