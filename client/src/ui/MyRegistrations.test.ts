@@ -9,7 +9,7 @@ const registration: MyRegistration = {
   registeredAt: "2026-11-20T10:00:00.000Z",
   status: "ACTIVE",
   cancelledAt: null,
-  event: { id: "event-1", title: "Workshop", description: "Details", startsAt: "2026-12-20T10:00:00.000Z", location: "Room", capacity: 10 },
+  event: { id: "event-1", title: "Workshop", description: "Details", startsAt: "2026-12-20T10:00:00.000Z", location: "Room", capacity: 10, registrationClosesAt: null, activeCount: 1, isOpen: true },
 };
 
 describe("registration history", () => {

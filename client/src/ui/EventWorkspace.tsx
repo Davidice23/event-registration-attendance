@@ -3,6 +3,7 @@ import { getEvents, getOrganizerEvents, publishEvent, type EventSummary } from "
 import { classifyRegisterError, getMyRegistrations, hasActiveRegistration, registerForEvent, type MyRegistration } from "../api/registrations";
 import { AuthApiError, type CurrentUser } from "../api/auth";
 import { formatBangkokDate } from "./format";
+import { EventSettingsForm } from "./EventSettingsForm";
 
 interface Props { user: CurrentUser; onViewRoster?: (eventId: string) => void; }
 
@@ -189,7 +190,11 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
             <div><dt>วันเวลา</dt><dd>{formatBangkokDate(item.startsAt)}</dd></div>
             <div><dt>สถานที่</dt><dd>{item.location}</dd></div>
             <div><dt>จำนวนที่นั่ง</dt><dd>{item.capacity}</dd></div>
+            <div><dt>สมัครแล้ว</dt><dd>{item.activeCount} / {item.capacity}</dd></div>
+            <div><dt>ปิดรับสมัคร</dt><dd>{formatBangkokDate(item.registrationClosesAt ?? item.startsAt)}</dd></div>
+            <div><dt>สถานะ</dt><dd>{item.isOpen ? (item.activeCount >= item.capacity ? "เต็ม" : "เปิดรับ") : "ปิดรับ"}</dd></div>
           </dl>
+          {organizer && Date.now() < Date.parse(item.startsAt) && <EventSettingsForm key={`${item.id}-${item.capacity}-${item.registrationClosesAt}`} event={item} onSaved={saved => setEvents(current => current.map(e => e.id === saved.id ? saved : e))} onUncertain={() => void refresh()} />}
           {organizer && <button type="button" className="btn-secondary btn-roster" onClick={() => onViewRoster?.(item.id)}>ดูรายชื่อผู้ลงทะเบียน</button>}
           {!organizer && registerButton(item)}
         </article>)}
