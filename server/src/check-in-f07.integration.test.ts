@@ -306,10 +306,14 @@ describe("Sprint 3 F-07 — Check-in API (PostgreSQL)", () => {
     }
   }, 20_000);
 
+  // Lock order between the two waiters is not controlled, so each case lists every outcome the contract allows:
+  // - at startsAt: cancellation is closed whichever goes first, and check-in succeeds on the still-ACTIVE row.
+  // - 1 ms before: cancellation succeeds whichever goes first; check-in gets EVENT_NOT_STARTED if it locks first,
+  //   or the same 404 as any CANCELLED registration if the cancellation committed first.
   it.each([
-    { label: "released at startsAt", releaseOffsetMs: 0, cancelStatus: 409, checkInStatus: 200, finalStatus: "ACTIVE", checkedIn: true },
-    { label: "released 1 ms before startsAt", releaseOffsetMs: -1, cancelStatus: 200, checkInStatus: 409, finalStatus: "CANCELLED", checkedIn: false },
-  ])("S3-T08 / S3-AC03: check-in vs cancellation waiting on the Event lock ($label) never leaves a checked-in CANCELLED row", async ({ releaseOffsetMs, cancelStatus, checkInStatus, finalStatus, checkedIn }) => {
+    { label: "released at startsAt", releaseOffsetMs: 0, cancel: [[409, "REGISTRATION_CLOSED"]], checkIn: [[200, null]], finalStatus: "ACTIVE", checkedIn: true },
+    { label: "released 1 ms before startsAt", releaseOffsetMs: -1, cancel: [[200, null]], checkIn: [[409, "EVENT_NOT_STARTED"], [404, "NOT_FOUND"]], finalStatus: "CANCELLED", checkedIn: false },
+  ] as Array<{ label: string; releaseOffsetMs: number; cancel: Array<[number, string | null]>; checkIn: Array<[number, string | null]>; finalStatus: string; checkedIn: boolean }>)("S3-T08 / S3-AC03: check-in vs cancellation waiting on the Event lock ($label) never leaves a checked-in CANCELLED row", async ({ releaseOffsetMs, cancel: allowedCancel, checkIn: allowedCheckIn, finalStatus, checkedIn }) => {
     const event = await createEvent("Check-in vs cancel");
     const registration = await register(event.id, participants[0]);
     now = new Date(STARTS_AT.getTime() - 10); // both requests arrive before startsAt
@@ -330,12 +334,17 @@ describe("Sprint 3 F-07 — Check-in API (PostgreSQL)", () => {
       now = new Date(STARTS_AT.getTime() + releaseOffsetMs);
       await lock.release();
       const [checkInResponse, cancelResponse] = await Promise.all([pendingCheckIn, pendingCancel]);
-      expect({ checkIn: checkInResponse.status, cancel: cancelResponse.status }).toEqual({ checkIn: checkInStatus, cancel: cancelStatus });
-      if (cancelStatus === 409) expect((await cancelResponse.json()).error.code).toBe("REGISTRATION_CLOSED");
-      if (checkInStatus === 409) expect((await checkInResponse.json()).error.code).toBe("EVENT_NOT_STARTED");
+      const outcome = async (response: Response): Promise<[number, string | null]> =>
+        [response.status, response.status >= 400 ? (await response.json()).error.code : null];
+      const cancelOutcome = await outcome(cancelResponse);
+      const checkInOutcome = await outcome(checkInResponse);
+      expect(allowedCancel, `unexpected cancellation outcome ${JSON.stringify(cancelOutcome)}`).toContainEqual(cancelOutcome);
+      expect(allowedCheckIn, `unexpected check-in outcome ${JSON.stringify(checkInOutcome)}`).toContainEqual(checkInOutcome);
 
       const saved = await prisma.registration.findUniqueOrThrow({ where: { id: registration.id } });
       expect({ status: saved.status, checkedIn: saved.checkedInAt !== null }).toEqual({ status: finalStatus, checkedIn });
+      // Invariant in every order: no CANCELLED registration of this event carries a check-in time.
+      expect(await prisma.registration.count({ where: { eventId: event.id, status: "CANCELLED", checkedInAt: { not: null } } })).toBe(0);
     } finally {
       await lock.release();
       await Promise.allSettled([appCheckIn.close(), appCancel.close()]);
