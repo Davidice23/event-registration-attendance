@@ -32,6 +32,8 @@
 | `GET /api/organizer/events/:eventId/registrations` (F-04 เดิม) | Organizer เจ้าของ | — | roster เดิม (ACTIVE only, ลำดับเดิม) **เพิ่ม `checkedInAt: string \| null`** |
 | `GET /api/organizer/events/:eventId/attendance-summary` | Organizer เจ้าของ | ไม่มี query | `200 { data: { eventId, capacity, activeRegistrations, checkedIn, notCheckedIn } }` |
 
+ทุก route ข้างต้นตอบพร้อม `Cache-Control: no-store` ทั้งกรณีสำเร็จและ error แบบเดียวกับ endpoint ที่ต้องล็อกอินอื่น ๆ (ผ่าน middleware `noStore` ที่วางไว้ก่อน `requireAuth`). S3-T04 ตรวจ header นี้สำหรับ check-in และ S3-T10 ตรวจสำหรับ summary
+
 **Baseline change ของ F-04:** roster DTO เพิ่ม field `checkedInAt` ดังนั้น expectation ของ T-11 ที่ตรวจ key ของ roster entry ต้องปรับเป็น `["checkedInAt", "participantDisplayName", "registeredAt", "registrationId"]` ใน commit เดียวกับ implementation และบันทึกเป็น revision ที่มีเหตุผล ไม่ใช่การลดความเข้มของเทส
 
 ### ลำดับการตรวจและ error
@@ -80,13 +82,13 @@
 | S3-T01 | unit + API/DB | ACTIVE; clock ที่ `startsAt − 1 ms` แล้ว `startsAt` | ก่อนเริ่ม `409 EVENT_NOT_STARTED` ไม่เขียน; ตรงเวลา `200` และ `checkedInAt` = server time |
 | S3-T02 | API/DB + restart | เช็กชื่อแล้วอ่าน roster ใหม่ และหลัง restart app | `checkedInAt` เดิม; ผู้อื่นไม่เห็น |
 | S3-T03 | API/DB | POST เดิมสองครั้งต่อเนื่อง | `200` ทั้งคู่, เวลาเดิม, summary ไม่เพิ่มซ้ำ |
-| S3-T04 | API/DB | anonymous, Participant, Organizer อื่น, UUID ผิด, Event ไม่มี | `401`/`403`/`404`/`400`; body ของ Event คนอื่นเท่ากับไม่พบทุกตัวอักษร; ไม่เขียน |
+| S3-T04 | API/DB | anonymous, Participant, Organizer อื่น, UUID ผิด, Event ไม่มี | `401`/`403`/`404`/`400`; body ของ Event คนอื่นเท่ากับไม่พบทุกตัวอักษร; ไม่เขียน; response มี `Cache-Control: no-store` |
 | S3-T05 | API/DB | registration ไม่มี, คนละ Event, CANCELLED, body มี field เกิน; Organizer อื่นส่ง body ผิด | `404` เหมือนกันทุกตัวอักษร (ก่อนตรวจ body), body ผิดบนของตนได้ `400`; ไม่เปลี่ยน DB |
 | S3-T06 | UI/E2E + manual | Organizer เช็กชื่อด้วย keyboard แล้ว reload; มือถือ 375px | สถานะตรง server; ไม่ retry เมื่อ 5xx; manual screen reader บันทึกแยก |
 | S3-T07 | PostgreSQL concurrency | เช็กชื่อคนเดิมพร้อมกันสองคำขอ พิสูจน์ว่ารอ lock เดียวกัน | `200` ทั้งคู่, `checkedInAt` เดียวกัน, เขียนครั้งเดียว |
 | S3-T08 | PostgreSQL concurrency | เช็กชื่อชนยกเลิกโดยรอ lock ข้าม `startsAt` | ไม่มี CANCELLED ที่เช็กชื่อแล้ว; ผลสอดคล้องลำดับที่ได้ lock และ clock หลัง lock |
 | S3-T09 | API/DB | Event ว่าง; แล้ว ACTIVE 3, CANCELLED 1, เช็กชื่อ 2 | 0/0/0 แล้วเป็น 3/2/1 (capacity ตามจริง) ไม่รวม CANCELLED |
-| S3-T10 | API/DB | summary: anonymous, Participant, Organizer อื่น, UUID ผิด, มี query | `401`/`403`/`404`/`400`/`400`; ไม่รั่วยอดของผู้อื่น |
+| S3-T10 | API/DB | summary: anonymous, Participant, Organizer อื่น, UUID ผิด, มี query | `401`/`403`/`404`/`400`/`400`; ไม่รั่วยอดของผู้อื่น; ทุก response (รวม `200` ของเจ้าของ) มี `Cache-Control: no-store` |
 | S3-T11 | PostgreSQL concurrency | อ่าน summary ระหว่างเช็กชื่อ | ทุก response คง `activeRegistrations = checkedIn + notCheckedIn` |
 | S3-T12 | migration | upgrade ฐานสังเคราะห์ Sprint 2 ที่มี ACTIVE/CANCELLED | ข้อมูลเดิมคงค่า; `checkedInAt` = null; partial unique และ CHECK เดิมยังทำงาน; CHECK ใหม่ปฏิเสธ CANCELLED + checkedInAt |
 | S3-T13 | regression | ชุดเทส F-01–F-06 ทั้งหมด (unit/integration/E2E) | ไม่มี regression; รายงาน fail/skip ตามจริงพร้อม SHA |
