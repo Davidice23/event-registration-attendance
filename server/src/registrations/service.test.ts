@@ -63,7 +63,8 @@ describe("registerForEvent", () => {
       registeredAt: "2026-11-14T00:00:00.000Z",
       status: "ACTIVE",
       cancelledAt: null,
-      event: { id: eventId, title: "Workshop", description: "Intro", startsAt: "2026-11-15T02:00:00.000Z", location: "Hall A", capacity: 2 },
+      // F-06 EventSummary fields: ACTIVE count after this insert (1 + 1) and time-based isOpen.
+      event: { id: eventId, title: "Workshop", description: "Intro", startsAt: "2026-11-15T02:00:00.000Z", location: "Hall A", capacity: 2, registrationClosesAt: null, activeCount: 2, isOpen: true },
     });
   });
 
@@ -116,15 +117,15 @@ describe("error classifiers", () => {
 
 describe("listMyRegistrations", () => {
   it("scopes by participant and orders registeredAt DESC, id DESC", async () => {
-    const findMany = vi.fn(async () => [{ id: "r1", registeredAt: new Date("2026-11-14T00:00:00Z"), status: "ACTIVE", cancelledAt: null, event: lockedEvent }]);
+    const findMany = vi.fn(async () => [{ id: "r1", registeredAt: new Date("2026-11-14T00:00:00Z"), status: "ACTIVE", cancelledAt: null, event: { ...lockedEvent, _count: { registrations: 1 } } }]);
     const prisma = { registration: { findMany } } as unknown as PrismaClient;
 
-    const result = await listMyRegistrations(prisma, participantId);
+    const result = await listMyRegistrations(prisma, participantId, testClock());
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { participantId },
       orderBy: [{ status: "asc" }, { registeredAt: "desc" }, { id: "desc" }],
     }));
-    expect(result[0]).toEqual({ id: "r1", registeredAt: "2026-11-14T00:00:00.000Z", status: "ACTIVE", cancelledAt: null, event: expect.objectContaining({ id: eventId, startsAt: "2026-11-15T02:00:00.000Z" }) });
+    expect(result[0]).toEqual({ id: "r1", registeredAt: "2026-11-14T00:00:00.000Z", status: "ACTIVE", cancelledAt: null, event: expect.objectContaining({ id: eventId, startsAt: "2026-11-15T02:00:00.000Z", registrationClosesAt: null, activeCount: 1, isOpen: true }) });
   });
 });

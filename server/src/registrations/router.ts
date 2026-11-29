@@ -44,7 +44,7 @@ export function createRegistrationsRouter(prisma: PrismaClient, clock: () => Dat
   router.get("/my/registrations", noStore, requireAuth, requireRole([Role.PARTICIPANT]), async (req: Request, res: Response) => {
     if (Object.keys(req.query).length > 0) return validationError(res, "Query parameters are not accepted.");
     try {
-      const registrations = await listMyRegistrations(prisma, req.currentUser!.id);
+      const registrations = await listMyRegistrations(prisma, req.currentUser!.id, clock());
       return res.status(200).json({ data: registrations });
     } catch {
       return res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unable to load registrations." } });

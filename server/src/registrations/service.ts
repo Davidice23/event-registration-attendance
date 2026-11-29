@@ -1,6 +1,6 @@
 import { Prisma, RegistrationStatus, type PrismaClient } from "../generated/prisma/client.js";
-import type { EventSummary } from "../events/service.js";
-import { effectiveRegistrationCutoff, EVENT_LOCK_TIMEOUT_MS, lockEventForUpdate, type LockedEventRow } from "../events/lock.js";
+import { eventSummarySelect, selectedToEventSummary, toEventSummary, type EventSummary } from "../events/summary.js";
+import { effectiveRegistrationCutoff, EVENT_LOCK_TIMEOUT_MS, lockEventForUpdate } from "../events/lock.js";
 import { RegistrationError } from "./errors.js";
 
 export { EVENT_LOCK_TIMEOUT_MS } from "../events/lock.js";
@@ -27,31 +27,18 @@ export interface CancelMyRegistrationInput {
 
 const ACTIVE_REGISTRATION_INDEX = "registrations_active_eventId_participantId_key";
 
-const eventSummarySelect = { id: true, title: true, description: true, startsAt: true, location: true, capacity: true } as const;
-
-function toEventSummary(event: LockedEventRow): EventSummary {
-  return {
-    id: event.id,
-    title: event.title,
-    description: event.description,
-    startsAt: event.startsAt.toISOString(),
-    location: event.location,
-    capacity: Number(event.capacity),
-  };
-}
-
 function toMyRegistration(registration: {
   id: string;
   registeredAt: Date;
   status: RegistrationStatus;
   cancelledAt: Date | null;
-}, event: LockedEventRow): MyRegistration {
+}, event: EventSummary): MyRegistration {
   return {
     id: registration.id,
     registeredAt: registration.registeredAt.toISOString(),
     status: registration.status,
     cancelledAt: registration.cancelledAt?.toISOString() ?? null,
-    event: toEventSummary(event),
+    event,
   };
 }
 
@@ -121,7 +108,8 @@ export async function registerForEvent(
           data: { eventId, participantId },
           select: { id: true, registeredAt: true, status: true, cancelledAt: true },
         });
-        return toMyRegistration(registration, event);
+        // The new row is ACTIVE, so the post-commit ACTIVE count is the pre-insert count plus one.
+        return toMyRegistration(registration, toEventSummary(event, activeCount + 1, now));
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -185,7 +173,8 @@ export async function cancelMyRegistration(
           data: { status: RegistrationStatus.CANCELLED, cancelledAt: now },
           select: { id: true, registeredAt: true, status: true, cancelledAt: true },
         });
-        return toMyRegistration(cancelled, event);
+        const activeCount = await tx.registration.count({ where: { eventId: event.id, status: RegistrationStatus.ACTIVE } });
+        return toMyRegistration(cancelled, toEventSummary(event, activeCount, now));
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -203,7 +192,7 @@ export async function cancelMyRegistration(
 }
 
 /** Returns the session owner's history, with ACTIVE first and newest records first within each status. */
-export async function listMyRegistrations(prisma: PrismaClient, participantId: string): Promise<MyRegistration[]> {
+export async function listMyRegistrations(prisma: PrismaClient, participantId: string, now: Date = new Date()): Promise<MyRegistration[]> {
   const rows = await prisma.registration.findMany({
     where: { participantId },
     orderBy: [{ status: "asc" }, { registeredAt: "desc" }, { id: "desc" }],
@@ -215,5 +204,5 @@ export async function listMyRegistrations(prisma: PrismaClient, participantId: s
       event: { select: eventSummarySelect },
     },
   });
-  return rows.map(row => toMyRegistration(row, { ...row.event, registrationClosesAt: null }));
+  return rows.map(row => toMyRegistration(row, selectedToEventSummary(row.event, now)));
 }
