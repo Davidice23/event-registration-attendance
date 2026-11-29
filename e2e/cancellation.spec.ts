@@ -36,9 +36,9 @@ test("F-05: cancel and register again while preserving cancelled history", async
 
   const activeSection = page.getByRole("region", { name: "รายการที่สมัครอยู่" });
   const cancelledSection = page.getByRole("region", { name: "ประวัติที่ยกเลิก" });
-  const activeHeading = await activeSection.getByRole("heading").boundingBox();
+  const activeHeading = await activeSection.getByRole("heading", { name: "รายการที่สมัครอยู่", exact: true }).boundingBox();
   const activeCard = await activeSection.locator("[data-registration-id]").filter({ hasText: title }).boundingBox();
-  const cancelledHeading = await cancelledSection.getByRole("heading").boundingBox();
+  const cancelledHeading = await cancelledSection.getByRole("heading", { name: "ประวัติที่ยกเลิก", exact: true }).boundingBox();
   const cancelledCard = await cancelledSection.locator("[data-registration-id]").filter({ hasText: title }).boundingBox();
   expect(activeHeading).not.toBeNull();
   expect(activeCard).not.toBeNull();
