@@ -13,9 +13,11 @@ const lockedEvent = {
   title: "Workshop",
   description: "Intro",
   startsAt: new Date("2026-11-15T02:00:00.000Z"),
+  registrationClosesAt: null,
   location: "Hall A",
   capacity: 2,
 };
+const testClock = () => new Date("2026-11-14T00:00:00.000Z");
 
 function knownError(code: string, cause?: Record<string, unknown>) {
   return new Prisma.PrismaClientKnownRequestError("simulated", {
@@ -31,12 +33,12 @@ function makePrisma(overrides: { event?: unknown[]; existing?: unknown; count?: 
     $executeRawUnsafe: vi.fn(async (sql: string) => { calls.push(`exec:${sql}`); return 0; }),
     $queryRaw: vi.fn(async (strings: TemplateStringsArray) => { calls.push(`lock:${strings.join("?")}`); return overrides.event ?? [lockedEvent]; }),
     registration: {
-      findUnique: vi.fn(async () => { calls.push("findUnique"); return overrides.existing ?? null; }),
+      findFirst: vi.fn(async () => { calls.push("findFirst"); return overrides.existing ?? null; }),
       count: vi.fn(async () => { calls.push("count"); return overrides.count ?? 0; }),
       create: vi.fn(async () => {
         calls.push("create");
         if (overrides.createError) throw overrides.createError;
-        return { id: "33333333-3333-4333-8333-333333333333", registeredAt: new Date("2026-11-14T00:00:00.000Z") };
+        return { id: "33333333-3333-4333-8333-333333333333", registeredAt: new Date("2026-11-14T00:00:00.000Z"), status: "ACTIVE", cancelledAt: null };
       }),
     },
   };
@@ -48,30 +50,32 @@ describe("registerForEvent", () => {
   it("locks the event FOR UPDATE at READ COMMITTED before the duplicate check, count and insert", async () => {
     const { prisma, calls, $transaction, tx } = makePrisma({ count: 1 });
 
-    const result = await registerForEvent(prisma, { eventId, participantId });
+    const result = await registerForEvent(prisma, { eventId, participantId }, testClock);
 
     expect($transaction.mock.calls[0]?.[1]).toMatchObject({ isolationLevel: "ReadCommitted" });
     expect(calls[0]).toMatch(/^exec:SET LOCAL lock_timeout/);
     expect(calls[1]).toMatch(/FROM "events"\s+WHERE "id" = \?::uuid\s+FOR UPDATE/);
-    expect(calls.slice(2)).toEqual(["findUnique", "count", "create"]);
+    expect(calls.slice(2)).toEqual(["findFirst", "count", "create"]);
     expect(tx.$queryRaw.mock.calls[0]?.slice(1)).toEqual([eventId]); // parameterized, not interpolated
     expect(tx.registration.create).toHaveBeenCalledWith(expect.objectContaining({ data: { eventId, participantId } }));
     expect(result).toEqual({
       id: "33333333-3333-4333-8333-333333333333",
       registeredAt: "2026-11-14T00:00:00.000Z",
+      status: "ACTIVE",
+      cancelledAt: null,
       event: { id: eventId, title: "Workshop", description: "Intro", startsAt: "2026-11-15T02:00:00.000Z", location: "Hall A", capacity: 2 },
     });
   });
 
   it("throws NOT_FOUND without touching registrations when the event row is missing", async () => {
     const { prisma, calls } = makePrisma({ event: [] });
-    await expect(registerForEvent(prisma, { eventId, participantId })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(calls.some(call => ["findUnique", "count", "create"].includes(call))).toBe(false);
+    await expect(registerForEvent(prisma, { eventId, participantId }, testClock)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(calls.some(call => ["findFirst", "count", "create"].includes(call))).toBe(false);
   });
 
   it("reports ALREADY_REGISTERED before EVENT_FULL when both apply", async () => {
     const { prisma, calls } = makePrisma({ existing: { id: "existing" }, count: 2 });
-    const error = await registerForEvent(prisma, { eventId, participantId }).catch(e => e);
+    const error = await registerForEvent(prisma, { eventId, participantId }, () => new Date("2026-11-16T00:00:00.000Z")).catch(e => e);
     expect(error).toBeInstanceOf(RegistrationError);
     expect(error.code).toBe("ALREADY_REGISTERED");
     expect(calls).not.toContain("count");
@@ -80,24 +84,24 @@ describe("registerForEvent", () => {
 
   it("throws EVENT_FULL when the post-lock count reaches capacity", async () => {
     const { prisma, calls } = makePrisma({ count: 2 });
-    await expect(registerForEvent(prisma, { eventId, participantId })).rejects.toMatchObject({ code: "EVENT_FULL" });
+    await expect(registerForEvent(prisma, { eventId, participantId }, testClock)).rejects.toMatchObject({ code: "EVENT_FULL" });
     expect(calls).not.toContain("create");
   });
 
   it("maps only the (eventId, participantId) unique violation to ALREADY_REGISTERED", async () => {
-    const duplicate = knownError("P2002", { kind: "UniqueConstraintViolation", constraint: { index: "registrations_eventId_participantId_key" } });
-    await expect(registerForEvent(makePrisma({ createError: duplicate }).prisma, { eventId, participantId })).rejects.toMatchObject({ code: "ALREADY_REGISTERED" });
+    const duplicate = knownError("P2002", { kind: "UniqueConstraintViolation", constraint: { index: "registrations_active_eventId_participantId_key" } });
+    await expect(registerForEvent(makePrisma({ createError: duplicate }).prisma, { eventId, participantId }, testClock)).rejects.toMatchObject({ code: "ALREADY_REGISTERED" });
 
     const otherUnique = knownError("P2002", { kind: "UniqueConstraintViolation", constraint: { index: "registrations_pkey" } });
-    await expect(registerForEvent(makePrisma({ createError: otherUnique }).prisma, { eventId, participantId })).rejects.toBe(otherUnique);
+    await expect(registerForEvent(makePrisma({ createError: otherUnique }).prisma, { eventId, participantId }, testClock)).rejects.toBe(otherUnique);
   });
 
   it("maps a lock timeout to TEMPORARILY_UNAVAILABLE and never disguises unknown errors", async () => {
     const lockTimeout = knownError("P2010", { originalCode: "55P03", kind: "postgres" });
-    await expect(registerForEvent(makePrisma({ createError: lockTimeout }).prisma, { eventId, participantId })).rejects.toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+    await expect(registerForEvent(makePrisma({ createError: lockTimeout }).prisma, { eventId, participantId }, testClock)).rejects.toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
 
     const unexpected = new Error("boom");
-    await expect(registerForEvent(makePrisma({ createError: unexpected }).prisma, { eventId, participantId })).rejects.toBe(unexpected);
+    await expect(registerForEvent(makePrisma({ createError: unexpected }).prisma, { eventId, participantId }, testClock)).rejects.toBe(unexpected);
   });
 });
 
@@ -112,15 +116,15 @@ describe("error classifiers", () => {
 
 describe("listMyRegistrations", () => {
   it("scopes by participant and orders registeredAt DESC, id DESC", async () => {
-    const findMany = vi.fn(async () => [{ id: "r1", registeredAt: new Date("2026-11-14T00:00:00Z"), event: lockedEvent }]);
+    const findMany = vi.fn(async () => [{ id: "r1", registeredAt: new Date("2026-11-14T00:00:00Z"), status: "ACTIVE", cancelledAt: null, event: lockedEvent }]);
     const prisma = { registration: { findMany } } as unknown as PrismaClient;
 
     const result = await listMyRegistrations(prisma, participantId);
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { participantId },
-      orderBy: [{ registeredAt: "desc" }, { id: "desc" }],
+      orderBy: [{ status: "asc" }, { registeredAt: "desc" }, { id: "desc" }],
     }));
-    expect(result[0]).toEqual({ id: "r1", registeredAt: "2026-11-14T00:00:00.000Z", event: expect.objectContaining({ id: eventId, startsAt: "2026-11-15T02:00:00.000Z" }) });
+    expect(result[0]).toEqual({ id: "r1", registeredAt: "2026-11-14T00:00:00.000Z", status: "ACTIVE", cancelledAt: null, event: expect.objectContaining({ id: eventId, startsAt: "2026-11-15T02:00:00.000Z" }) });
   });
 });

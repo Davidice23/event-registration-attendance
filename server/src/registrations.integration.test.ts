@@ -5,10 +5,13 @@ import { createApp } from "./app.js";
 import { createSession } from "./auth/service.js";
 import { createPrismaClient } from "./db.js";
 import { Role, type PrismaClient } from "./generated/prisma/client.js";
+import { isDuplicateRegistrationViolation } from "./registrations/service.js";
 
 const appOrigin = "http://127.0.0.1:5173";
 const passwordHash = "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgqlfreOJRomJKitBgyAzG0qnqvsjfAZU";
 const MISSING_EVENT_ID = "9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
+const EVENT_START = Date.parse("2026-12-01T02:00:00Z");
+const BEFORE_EVENT = EVENT_START - 1_000;
 
 interface RunningApp {
   origin: string;
@@ -17,11 +20,11 @@ interface RunningApp {
 }
 
 /** Starts the real Express app on a loopback port. `applicationName` tags its DB backends in pg_stat_activity. */
-async function startApp(applicationName?: string): Promise<RunningApp> {
+async function startApp(applicationName?: string, clock = () => new Date(BEFORE_EVENT)): Promise<RunningApp> {
   const url = new URL(process.env.DATABASE_URL!);
   if (applicationName) url.searchParams.set("application_name", applicationName);
   const prisma = createPrismaClient(url.href);
-  const server: Server = createServer(createApp({ prisma, appOrigin, secureCookies: false }));
+  const server: Server = createServer(createApp({ prisma, appOrigin, secureCookies: false, clock }));
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected a loopback test server address.");
@@ -47,6 +50,14 @@ function myRegistrations(app: RunningApp, cookie?: string, query = "") {
   return fetch(`${app.origin}/api/my/registrations${query}`, { headers: cookie ? { Cookie: cookie } : {} });
 }
 
+function cancel(app: RunningApp, registrationId: string, cookie?: string, body: unknown = {}, sendBody = true) {
+  return fetch(`${app.origin}/api/my/registrations/${registrationId}/cancel`, {
+    method: "POST",
+    headers: { Origin: appOrigin, "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+    ...(sendBody ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
 async function ids(response: Response): Promise<string[]> {
   expect(response.status).toBe(200);
   return ((await response.json()).data as Array<{ id: string }>).map(r => r.id);
@@ -63,16 +74,17 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
   let cookieA: string;
   let cookieB: string;
   let cookieC: string;
+  let now = BEFORE_EVENT;
 
-  async function createEvent(capacity: number, title = "Workshop") {
+  async function createEvent(capacity: number, title = "Workshop", registrationClosesAt?: Date | null) {
     return prisma.event.create({
-      data: { organizerId: organizer, title, description: "Intro", startsAt: new Date("2026-12-01T02:00:00Z"), location: "Hall A", capacity },
+      data: { organizerId: organizer, title, description: "Intro", startsAt: new Date(EVENT_START), location: "Hall A", capacity, registrationClosesAt },
     });
   }
 
   beforeAll(async () => {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be supplied by the guarded integration runner.");
-    app = await startApp();
+    app = await startApp(undefined, () => new Date(now));
     prisma = app.prisma;
   });
 
@@ -81,6 +93,7 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
   });
 
   beforeEach(async () => {
+    now = BEFORE_EVENT;
     await prisma.registration.deleteMany();
     await prisma.session.deleteMany();
     await prisma.event.deleteMany();
@@ -98,6 +111,117 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     cookieC = `sid=${(await createSession(prisma, participantC)).token}`;
   });
 
+  it.each([
+    { label: "1 ms before", offset: -1, status: 201, rows: 1 },
+    { label: "at", offset: 0, status: 409, rows: 0 },
+    { label: "1 ms after", offset: 1, status: 409, rows: 0 },
+  ])("S2-T05: registration $label the fallback cutoff", async ({ offset, status, rows }) => {
+    const event = await createEvent(1, "Fallback cutoff");
+    now = EVENT_START + offset;
+    const response = await register(app, event.id, cookieA);
+
+    expect(response.status).toBe(status);
+    if (status === 409) {
+      expect(await response.json()).toEqual({ error: { code: "REGISTRATION_CLOSED", message: "Registration for this event is closed." } });
+    }
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(rows);
+  });
+
+  it.each([
+    { label: "1 ms before", offset: -1, status: 201, rows: 1 },
+    { label: "at", offset: 0, status: 409, rows: 0 },
+    { label: "1 ms after", offset: 1, status: 409, rows: 0 },
+  ])("S2-T05: registration $label an explicit cutoff", async ({ offset, status, rows }) => {
+    const closeAt = new Date(EVENT_START - 60_000);
+    const event = await createEvent(1, "Explicit cutoff", closeAt);
+    now = closeAt.getTime() + offset;
+    const response = await register(app, event.id, cookieA);
+
+    expect(response.status).toBe(status);
+    if (status === 409) {
+      expect(await response.json()).toEqual({ error: { code: "REGISTRATION_CLOSED", message: "Registration for this event is closed." } });
+    }
+    expect(await prisma.registration.count({ where: { eventId: event.id, status: "ACTIVE" } })).toBe(rows);
+  });
+
+  it.each([{ label: "at", offset: 0 }, { label: "1 ms after", offset: 1 }])(
+    "S2-T05: cancellation $label the fallback cutoff leaves the registration active",
+    async ({ offset }) => {
+      const event = await createEvent(1, "Cancellation cutoff");
+      const seeded = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+      now = EVENT_START + offset;
+      const response = await cancel(app, seeded.id, cookieA);
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: { code: "REGISTRATION_CLOSED", message: "Registration for this event is closed." } });
+      const mine = await myRegistrations(app, cookieA);
+      expect(mine.status).toBe(200);
+      expect((await mine.json()).data).toMatchObject([{ id: seeded.id, status: "ACTIVE", cancelledAt: null }]);
+    },
+  );
+
+  it.each([
+    { label: "1 ms before", offset: -1, status: 200, state: "CANCELLED" },
+    { label: "at", offset: 0, status: 409, state: "ACTIVE" },
+    { label: "1 ms after", offset: 1, status: 409, state: "ACTIVE" },
+  ])("S2-T05: cancellation $label an explicit cutoff", async ({ offset, status, state }) => {
+    const closeAt = new Date(EVENT_START - 60_000);
+    const event = await createEvent(1, "Explicit cancellation cutoff", closeAt);
+    const seeded = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    now = closeAt.getTime() + offset;
+    const response = await cancel(app, seeded.id, cookieA);
+
+    expect(response.status).toBe(status);
+    if (status === 200) {
+      expect((await response.json()).data).toMatchObject({ id: seeded.id, status: state, cancelledAt: new Date(now).toISOString() });
+    } else {
+      expect(await response.json()).toEqual({ error: { code: "REGISTRATION_CLOSED", message: "Registration for this event is closed." } });
+    }
+    expect(await prisma.registration.findUnique({ where: { id: seeded.id } })).toMatchObject({ status: state });
+  });
+
+  it("S2-T01/T02/T04: cancellation frees a seat, preserves history, and cannot cancel a later registration", async () => {
+    const event = await createEvent(1, "Cancel and register again");
+    const initial = await register(app, event.id, cookieA);
+    expect(initial.status).toBe(201);
+    const { data: original } = await initial.json();
+
+    now = EVENT_START - 1;
+    const cancelled = await cancel(app, original.id, cookieA);
+    expect(cancelled.status).toBe(200);
+    const oldRecord = { id: original.id, registeredAt: original.registeredAt, status: "CANCELLED", cancelledAt: new Date(now).toISOString() };
+    expect((await cancelled.json()).data).toMatchObject(oldRecord);
+
+    const readRoster = () => fetch(`${app.origin}/api/organizer/events/${event.id}/registrations`, { headers: { Cookie: cookieOrganizer } });
+    const emptyRoster = await readRoster();
+    expect(emptyRoster.status).toBe(200);
+    expect(await emptyRoster.json()).toEqual({ data: [] });
+
+    const reRegistered = await register(app, event.id, cookieA);
+    expect(reRegistered.status).toBe(201);
+    const { data: next } = await reRegistered.json();
+    expect(next.id).not.toBe(original.id);
+    expect(next).toMatchObject({ status: "ACTIVE", cancelledAt: null });
+
+    now = EVENT_START; // An already-cancelled ID wins over the cutoff and never changes the new ID.
+    const repeat = await cancel(app, original.id, cookieA);
+    expect(repeat.status).toBe(409);
+    expect(await repeat.json()).toEqual({ error: { code: "ALREADY_CANCELLED", message: "This registration is already cancelled." } });
+
+    const restarted = await startApp(undefined, () => new Date(now));
+    try {
+      const mine = await myRegistrations(restarted, cookieA);
+      expect(mine.status).toBe(200);
+      expect((await mine.json()).data).toMatchObject([{ id: next.id, status: "ACTIVE", cancelledAt: null }, oldRecord]);
+      expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(2);
+      const roster = await readRoster();
+      expect(roster.status).toBe(200);
+      expect(await roster.json()).toEqual({ data: [{ registrationId: next.id, participantDisplayName: "Participant A", registeredAt: next.registeredAt }] });
+    } finally {
+      await restarted.close();
+    }
+  });
+
   it("T-07 / AC-07: registers once, reads back via a new request, and 404s a missing event without a row", async () => {
     const event = await createEvent(5);
 
@@ -108,6 +232,8 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     expect(registration).toEqual({
       id: expect.any(String),
       registeredAt: expect.stringMatching(/Z$/),
+      status: "ACTIVE",
+      cancelledAt: null,
       event: { id: event.id, title: "Workshop", description: "Intro", startsAt: "2026-12-01T02:00:00.000Z", location: "Hall A", capacity: 5 },
     });
 
@@ -131,6 +257,109 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     const older = await prisma.registration.create({ data: { eventId: first.id, participantId: participantA, registeredAt: new Date("2026-11-01T00:00:00Z") } });
     const newer = await prisma.registration.create({ data: { eventId: second.id, participantId: participantA, registeredAt: new Date("2026-11-02T00:00:00Z") } });
     expect(await ids(await myRegistrations(app, cookieA))).toEqual([newer.id, older.id]);
+  });
+
+  it("S2-T12: orders ACTIVE before newer CANCELLED records and breaks timestamp ties by id DESC", async () => {
+    const activeEvent = await createEvent(5, "Active registration");
+    const cancelledEvent = await createEvent(5, "Cancelled history");
+    const activeTime = new Date("2026-11-01T00:00:00.000Z");
+    const cancelledTime = new Date("2026-11-02T00:00:00.000Z");
+    const lowActiveId = "10000000-0000-4000-8000-000000000001";
+    const highActiveId = "20000000-0000-4000-8000-000000000002";
+    const lowCancelledId = "30000000-0000-4000-8000-000000000003";
+    const highCancelledId = "40000000-0000-4000-8000-000000000004";
+
+    // ACTIVE rows must belong to different events; history can share an event.
+    const secondActiveEvent = await createEvent(5, "Second active registration");
+    await prisma.registration.create({ data: { id: lowActiveId, eventId: activeEvent.id, participantId: participantA, registeredAt: activeTime } });
+    await prisma.registration.create({ data: { id: highActiveId, eventId: secondActiveEvent.id, participantId: participantA, registeredAt: activeTime } });
+    for (const id of [lowCancelledId, highCancelledId]) {
+      await prisma.registration.create({ data: { id, eventId: cancelledEvent.id, participantId: participantA, registeredAt: cancelledTime, status: "CANCELLED", cancelledAt: cancelledTime } });
+    }
+
+    const response = await myRegistrations(app, cookieA);
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.map((row: { id: string; status: string }) => ({ id: row.id, status: row.status }))).toEqual([
+      { id: highActiveId, status: "ACTIVE" },
+      { id: lowActiveId, status: "ACTIVE" },
+      { id: highCancelledId, status: "CANCELLED" },
+      { id: lowCancelledId, status: "CANCELLED" },
+    ]);
+  });
+
+  it("S2-T10: the partial unique index allows history rows but rejects a second ACTIVE row", async () => {
+    const event = await createEvent(5, "Partial unique");
+    const first = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    const duplicateError = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } }).catch(error => error);
+    expect(duplicateError).toMatchObject({ code: "P2002" });
+    expect(isDuplicateRegistrationViolation(duplicateError)).toBe(true);
+
+    const primaryKeyError = await prisma.registration.create({
+      data: { id: first.id, eventId: event.id, participantId: participantC },
+    }).catch(error => error);
+    expect(primaryKeyError).toMatchObject({ code: "P2002" });
+    expect(isDuplicateRegistrationViolation(primaryKeyError)).toBe(false);
+
+    const cancelledAt = new Date("2026-11-30T00:00:00.000Z");
+    await prisma.registration.update({ where: { id: first.id }, data: { status: "CANCELLED", cancelledAt } });
+    const reactivated = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    await prisma.registration.update({ where: { id: reactivated.id }, data: { status: "CANCELLED", cancelledAt } });
+    const secondCancelled = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA, status: "CANCELLED", cancelledAt } });
+    const active = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    expect(reactivated.id).not.toBe(first.id);
+    expect(active.status).toBe("ACTIVE");
+    expect(secondCancelled.status).toBe("CANCELLED");
+    expect(await prisma.registration.count({ where: { eventId: event.id, participantId: participantA, status: "CANCELLED" } })).toBe(3);
+
+    const catalog = await prisma.$queryRaw<Array<{ indexname: string; predicate: string | null }>>`
+      SELECT index_class.relname AS indexname, pg_get_expr(index_info.indpred, index_info.indrelid) AS predicate
+      FROM pg_index AS index_info
+      JOIN pg_class AS index_class ON index_class.oid = index_info.indexrelid
+      WHERE index_info.indrelid = '"registrations"'::regclass
+        AND index_class.relname IN (
+          'registrations_active_eventId_participantId_key',
+          'registrations_eventId_participantId_key'
+        )`;
+    expect(catalog).toHaveLength(1);
+    expect(catalog[0].indexname).toBe("registrations_active_eventId_participantId_key");
+    expect(catalog[0].predicate).toContain("status");
+    expect(catalog[0].predicate).toContain("ACTIVE");
+  });
+
+  it("cancellation keeps foreign/missing IDs indistinguishable before body validation", async () => {
+    const event = await createEvent(2, "No ownership leak");
+    const created = await register(app, event.id, cookieA);
+    const registration = (await created.json()).data;
+    const missingId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+    const foreign = await cancel(app, registration.id, cookieB, { participantId: participantA });
+    const missing = await cancel(app, missingId, cookieB, { participantId: participantA });
+    expect(foreign.status).toBe(404);
+    expect(await foreign.json()).toEqual(await missing.json());
+
+    const invalidBody = await cancel(app, registration.id, cookieA, { participantId: participantB });
+    expect(invalidBody.status).toBe(400);
+    expect(await invalidBody.json()).toEqual({ error: { code: "VALIDATION_ERROR", message: "Request body must be an empty JSON object." } });
+    expect(await prisma.registration.findUnique({ where: { id: registration.id } })).toMatchObject({ status: "ACTIVE", cancelledAt: null });
+
+    const noBody = await cancel(app, registration.id, cookieA, {}, false);
+    expect(noBody.status).toBe(400);
+    expect(await prisma.registration.findUnique({ where: { id: registration.id } })).toMatchObject({ status: "ACTIVE", cancelledAt: null });
+  });
+
+  it("cancellation preserves auth/role before UUID validation", async () => {
+    const anonymous = await cancel(app, "not-a-uuid");
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
+
+    const organizer = await cancel(app, "not-a-uuid", cookieOrganizer);
+    expect(organizer.status).toBe(403);
+    expect(await organizer.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+
+    const participant = await cancel(app, "not-a-uuid", cookieA);
+    expect(participant.status).toBe(400);
+    expect(await participant.json()).toEqual({ error: { code: "VALIDATION_ERROR", message: "Registration ID must be a UUID." } });
   });
 
   it("T-08 / AC-08: sequential and concurrent duplicates return ALREADY_REGISTERED without extra rows, even when full", async () => {

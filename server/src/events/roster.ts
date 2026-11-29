@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { RegistrationStatus } from "../generated/prisma/client.js";
 
 export interface OrganizerRosterEntry {
   registrationId: string;
@@ -23,7 +24,7 @@ export async function listOrganizerRoster(
   if (!event) return null;
 
   const registrations = await prisma.registration.findMany({
-    where: { eventId: event.id },
+    where: { eventId: event.id, status: RegistrationStatus.ACTIVE },
     orderBy: [{ registeredAt: "asc" }, { id: "asc" }],
     select: {
       id: true,

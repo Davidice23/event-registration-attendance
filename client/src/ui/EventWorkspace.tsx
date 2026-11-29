@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getEvents, getOrganizerEvents, publishEvent, type EventSummary } from "../api/events";
-import { classifyRegisterError, getMyRegistrations, registerForEvent, type MyRegistration } from "../api/registrations";
+import { classifyRegisterError, getMyRegistrations, hasActiveRegistration, registerForEvent, type MyRegistration } from "../api/registrations";
 import { AuthApiError, type CurrentUser } from "../api/auth";
 import { formatBangkokDate } from "./format";
 
@@ -127,7 +127,7 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
           // The POST may or may not have committed. Never retry it automatically:
           // check the participant's own list first and let them decide.
           const mine = await loadMine();
-          if (mine?.some(registration => registration.event.id === item.id)) {
+          if (mine && hasActiveRegistration(mine, item.id)) {
             setFeedback({ tone: "success", text: `ตรวจรายการของคุณแล้ว: การสมัคร “${item.title}” สำเร็จ` });
           } else if (mine) {
             setFeedback({ tone: "error", text: `ไม่แน่ใจว่าคำขอสมัคร “${item.title}” สำเร็จหรือไม่ ตรวจรายการของคุณแล้วยังไม่พบ หากต้องการให้กดสมัครอีกครั้ง` });
@@ -145,10 +145,8 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
     }
   }
 
-  const registeredEventIds = new Set((myRegistrations ?? []).map(registration => registration.event.id));
-
   function registerButton(item: EventSummary) {
-    const registered = registeredEventIds.has(item.id);
+    const registered = hasActiveRegistration(myRegistrations ?? [], item.id);
     const full = fullEventIds.has(item.id);
     const label = registered ? "สมัครแล้ว" : full ? "เต็มแล้ว" : pendingEventId === item.id ? "กำลังสมัคร…" : "สมัคร";
     const disabled = registered || full || pendingEventId !== null || myRegistrations === null;

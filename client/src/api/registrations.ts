@@ -4,7 +4,14 @@ import type { EventSummary } from "./events";
 export interface MyRegistration {
   id: string;
   registeredAt: string;
+  status: "ACTIVE" | "CANCELLED";
+  cancelledAt: string | null;
   event: EventSummary;
+}
+
+/** Only an active registration establishes that the participant is registered now. */
+export function hasActiveRegistration(registrations: MyRegistration[], eventId: string): boolean {
+  return registrations.some(registration => registration.event.id === eventId && registration.status === "ACTIVE");
 }
 
 /** Thrown when the server's answer is unknown (network failure, 5xx, unreadable body). */
