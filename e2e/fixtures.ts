@@ -55,11 +55,12 @@ export async function resetDatabase(): Promise<Record<UserKey, string>> {
   }
 }
 
-export async function createEvent(organizerId: string, title: string, capacity: number): Promise<string> {
+export async function createEvent(organizerId: string, title: string, capacity: number, startsAt = "2027-01-15T03:00:00Z"): Promise<string> {
+  // Inserted directly (not through the API), so a past startsAt can model an event that has already started.
   const result = await getPool().query<{ id: string }>(
     `INSERT INTO events (id, "organizerId", title, description, "startsAt", location, capacity)
-     VALUES (gen_random_uuid(), $1, $2, 'E2E fixture event', '2027-01-15T03:00:00Z', 'Hall E2E', $3) RETURNING id`,
-    [organizerId, title, capacity],
+     VALUES (gen_random_uuid(), $1, $2, 'E2E fixture event', $4, 'Hall E2E', $3) RETURNING id`,
+    [organizerId, title, capacity, startsAt],
   );
   return result.rows[0].id;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthApiError } from "../api/auth";
-import { getOrganizerRoster, type OrganizerRosterEntry } from "../api/roster";
+import { checkInRegistration, getOrganizerRoster, type OrganizerRosterEntry } from "../api/roster";
 import { formatBangkokDate } from "./format";
 
 interface Props {
@@ -8,10 +8,31 @@ interface Props {
   onBack: () => void;
 }
 
+type Feedback = { tone: "status" | "alert"; text: string };
+
+const UNCERTAIN = "ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
+
+/** Maps a check-in failure to Thai feedback and whether the roster must be reloaded instead of retried. */
+export function describeCheckInFailure(cause: unknown): Feedback & { reload: boolean } {
+  if (cause instanceof AuthApiError) {
+    const messages: Record<string, string> = {
+      EVENT_NOT_STARTED: "ยังเช็กชื่อไม่ได้ กิจกรรมยังไม่เริ่ม",
+      NOT_FOUND: "ไม่พบรายการนี้ในรายชื่อของคุณแล้ว จึงโหลดรายชื่อใหม่",
+      UNAUTHENTICATED: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง",
+      FORBIDDEN: "บัญชีนี้ไม่มีสิทธิ์เช็กชื่อ",
+    };
+    return { tone: "alert", text: messages[cause.code] ?? "เช็กชื่อไม่สำเร็จ กรุณาลองอีกครั้ง", reload: cause.code === "NOT_FOUND" };
+  }
+  // CheckInOutcomeUnknownError or anything unexpected: the POST may have committed.
+  return { tone: "alert", text: UNCERTAIN, reload: true };
+}
+
 export function OrganizerRoster({ eventId, onBack }: Props) {
   const [entries, setEntries] = useState<OrganizerRosterEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -30,24 +51,53 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function handleCheckIn(entry: OrganizerRosterEntry) {
+    if (pendingId) return;
+    setPendingId(entry.registrationId);
+    setFeedback(null);
+    try {
+      const result = await checkInRegistration(eventId, entry.registrationId);
+      setEntries(current => current.map(row => row.registrationId === result.registrationId ? { ...row, checkedInAt: result.checkedInAt } : row));
+      setFeedback({ tone: "status", text: `เช็กชื่อ ${entry.participantDisplayName} แล้ว` });
+    } catch (cause) {
+      const failure = describeCheckInFailure(cause);
+      setFeedback({ tone: failure.tone, text: failure.text });
+      if (failure.reload) await load();
+    } finally {
+      setPendingId(null);
+    }
+  }
+
   return (
     <section className="dashboard-card" lang="th" aria-labelledby="organizer-roster-heading">
       <p className="eyebrow" lang="en">Organizer Workspace</p>
       <h1 id="organizer-roster-heading">รายชื่อผู้ลงทะเบียน</h1>
-      <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดงและเวลาที่สมัครของกิจกรรมที่คุณเป็นเจ้าของ</p>
+      <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดง เวลาที่สมัคร และสถานะเช็กชื่อของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">
         <button type="button" className="btn-secondary" onClick={onBack}>กลับไปกิจกรรมของฉัน</button>
         {error && <button type="button" className="btn-secondary" onClick={() => void load()}>ลองโหลดอีกครั้ง</button>}
       </div>
+      {feedback && <p role={feedback.tone} className={feedback.tone === "alert" ? "login-error" : "event-notice"}>{feedback.text}</p>}
       <div className="event-list" aria-live="polite">
         {isLoading ? <p role="status">กำลังโหลดรายชื่อผู้ลงทะเบียน…</p>
           : error ? <p role="alert" className="login-error">{error}</p>
           : entries.length === 0 ? <p role="status">ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้</p>
           : <ol className="roster-list" aria-label="รายชื่อผู้ลงทะเบียน">
             {entries.map(entry => (
-              <li className="event-card roster-entry" key={entry.registrationId}>
+              <li className="event-card roster-entry" key={entry.registrationId} data-registration-id={entry.registrationId}>
                 <h2>{entry.participantDisplayName}</h2>
                 <p>สมัครเมื่อ <time dateTime={entry.registeredAt}>{formatBangkokDate(entry.registeredAt)}</time></p>
+                {entry.checkedInAt
+                  ? <p>เช็กชื่อแล้วเมื่อ <time dateTime={entry.checkedInAt}>{formatBangkokDate(entry.checkedInAt)}</time></p>
+                  : <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={pendingId !== null}
+                      aria-label={`เช็กชื่อ ${entry.participantDisplayName}`}
+                      onClick={() => void handleCheckIn(entry)}
+                    >
+                      {pendingId === entry.registrationId ? "กำลังเช็กชื่อ…" : "เช็กชื่อ"}
+                    </button>}
               </li>
             ))}
           </ol>}
