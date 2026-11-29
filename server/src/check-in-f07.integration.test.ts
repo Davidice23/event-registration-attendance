@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
+import pg from "pg";
 import { createApp } from "./app.js";
 import { createSession } from "./auth/service.js";
 import { createPrismaClient } from "./db.js";
@@ -194,4 +195,159 @@ describe("Sprint 3 F-07 — Check-in API (PostgreSQL)", () => {
 
     expect(await roster(event.id)).toEqual([expect.objectContaining({ registrationId: active.id, checkedInAt: null })]);
   });
+
+  // ---- Concurrency (S3-T07, S3-T08): extra app instances share the mutable test clock `now`. ----
+
+  async function startApp(applicationName: string) {
+    const url = new URL(process.env.DATABASE_URL!);
+    url.searchParams.set("application_name", applicationName);
+    const client = createPrismaClient(url.href);
+    const instance: Server = createServer(createApp({ prisma: client, appOrigin, secureCookies: false, clock: () => now }));
+    await new Promise<void>(resolve => instance.listen(0, "127.0.0.1", resolve));
+    const address = instance.address();
+    if (!address || typeof address === "string") throw new Error("Expected a loopback test server address.");
+    return {
+      origin: `http://127.0.0.1:${address.port}`,
+      close: async () => {
+        await new Promise<void>((resolve, reject) => instance.close(error => error ? reject(error) : resolve()));
+        await client.$disconnect();
+      },
+    };
+  }
+
+  /**
+   * Holds the Event row lock from a controller connection. `proveBlocked` waits until every named app backend
+   * is blocked on it (directly, or queued behind the other request in the same tuple-lock queue).
+   */
+  async function holdEventLock(eventId: string, names: string[]) {
+    const controller = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${names[0]}-controller` });
+    const observer = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${names[0]}-observer` });
+    await Promise.all([controller.connect(), observer.connect()]);
+    const controllerPid: number = (await controller.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+    await controller.query("BEGIN");
+    expect((await controller.query(`SELECT 1 FROM "events" WHERE "id" = $1 FOR UPDATE`, [eventId])).rowCount).toBe(1);
+    let released = false;
+    const release = async () => {
+      if (released) return;
+      released = true;
+      await controller.query("ROLLBACK").catch(() => undefined);
+      await Promise.allSettled([controller.end(), observer.end()]);
+    };
+
+    type Waiter = { pid: number; application_name: string; query: string; wait_event_type: string | null; blockers: number[] };
+    const proveBlocked = async () => {
+      let waiters: Waiter[] = [];
+      const reachesController = (start: Waiter) => {
+        const byPid = new Map(waiters.map(w => [w.pid, w]));
+        const seen = new Set<number>();
+        const queue = [...start.blockers];
+        while (queue.length) {
+          const pid = queue.shift()!;
+          if (pid === controllerPid) return true;
+          if (seen.has(pid) || !byPid.has(pid)) continue;
+          seen.add(pid);
+          queue.push(...byPid.get(pid)!.blockers);
+        }
+        return false;
+      };
+      const isBlocked = (name: string) => {
+        const waiter = waiters.find(w => w.application_name === name);
+        return Boolean(waiter && waiter.wait_event_type === "Lock" && /FROM "events"[\s\S]*FOR UPDATE/.test(waiter.query) && reachesController(waiter));
+      };
+      const deadline = Date.now() + 4_000; // below the service's 5 s lock_timeout
+      while (Date.now() < deadline) {
+        waiters = (await observer.query<Waiter>(
+          `SELECT pid, application_name, query, wait_event_type, pg_blocking_pids(pid) AS blockers
+             FROM pg_stat_activity WHERE application_name = ANY($1) AND state = 'active'`,
+          [names],
+        )).rows;
+        if (names.every(isBlocked)) break;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      for (const name of names) {
+        expect(isBlocked(name), `${name} is not blocked by the controller Event lock: ${JSON.stringify(waiters)}`).toBe(true);
+      }
+    };
+    return { proveBlocked, release };
+  }
+
+  function postCheckIn(appOriginUrl: string, eventId: string, registrationId: string) {
+    return fetch(`${appOriginUrl}/api/organizer/events/${eventId}/registrations/${registrationId}/check-in`, {
+      method: "POST",
+      headers: { Origin: appOrigin, "Content-Type": "application/json", Cookie: cookieA },
+      body: "{}",
+    });
+  }
+
+  it("S3-T07 / S3-AC02: two concurrent check-ins of one registration both answer 200 with a single checkedInAt", async () => {
+    const event = await createEvent("Concurrent check-in");
+    const registration = await register(event.id, participants[0]);
+    now = STARTS_AT;
+    const tag = `s3t07-${process.pid}-${Date.now()}`;
+    const appA = await startApp(`${tag}-a`);
+    const appB = await startApp(`${tag}-b`);
+    const lock = await holdEventLock(event.id, [`${tag}-a`, `${tag}-b`]);
+    try {
+      const pendingA = postCheckIn(appA.origin, event.id, registration.id);
+      const pendingB = postCheckIn(appB.origin, event.id, registration.id);
+      await lock.proveBlocked();
+
+      now = at(49 * HOUR); // the clock is read after the lock, so the first writer stores this time
+      await lock.release();
+      const responses = await Promise.all([pendingA, pendingB]);
+      const bodies = await Promise.all(responses.map(r => r.json()));
+      expect(responses.map(r => r.status)).toEqual([200, 200]);
+      expect(bodies[0]).toEqual({ data: { registrationId: registration.id, checkedInAt: at(49 * HOUR).toISOString() } });
+      expect(bodies[1]).toEqual(bodies[0]);
+      expect((await roster(event.id))[0]).toMatchObject({ registrationId: registration.id, checkedInAt: at(49 * HOUR).toISOString() });
+    } finally {
+      await lock.release();
+      await Promise.allSettled([appA.close(), appB.close()]);
+    }
+  }, 20_000);
+
+  // Lock order between the two waiters is not controlled, so each case lists every outcome the contract allows:
+  // - at startsAt: cancellation is closed whichever goes first, and check-in succeeds on the still-ACTIVE row.
+  // - 1 ms before: cancellation succeeds whichever goes first; check-in gets EVENT_NOT_STARTED if it locks first,
+  //   or the same 404 as any CANCELLED registration if the cancellation committed first.
+  it.each([
+    { label: "released at startsAt", releaseOffsetMs: 0, cancel: [[409, "REGISTRATION_CLOSED"]], checkIn: [[200, null]], finalStatus: "ACTIVE", checkedIn: true },
+    { label: "released 1 ms before startsAt", releaseOffsetMs: -1, cancel: [[200, null]], checkIn: [[409, "EVENT_NOT_STARTED"], [404, "NOT_FOUND"]], finalStatus: "CANCELLED", checkedIn: false },
+  ] as Array<{ label: string; releaseOffsetMs: number; cancel: Array<[number, string | null]>; checkIn: Array<[number, string | null]>; finalStatus: string; checkedIn: boolean }>)("S3-T08 / S3-AC03: check-in vs cancellation waiting on the Event lock ($label) never leaves a checked-in CANCELLED row", async ({ releaseOffsetMs, cancel: allowedCancel, checkIn: allowedCheckIn, finalStatus, checkedIn }) => {
+    const event = await createEvent("Check-in vs cancel");
+    const registration = await register(event.id, participants[0]);
+    now = new Date(STARTS_AT.getTime() - 10); // both requests arrive before startsAt
+    const tag = `s3t08-${process.pid}-${Date.now()}`;
+    const appCheckIn = await startApp(`${tag}-checkin`);
+    const appCancel = await startApp(`${tag}-cancel`);
+    const lock = await holdEventLock(event.id, [`${tag}-checkin`, `${tag}-cancel`]);
+    try {
+      const pendingCheckIn = postCheckIn(appCheckIn.origin, event.id, registration.id);
+      const pendingCancel = fetch(`${appCancel.origin}/api/my/registrations/${registration.id}/cancel`, {
+        method: "POST",
+        headers: { Origin: appOrigin, "Content-Type": "application/json", Cookie: cookieParticipant },
+        body: "{}",
+      });
+      await lock.proveBlocked();
+
+      // Both services read the clock after the lock, so the time at release decides both outcomes in either order.
+      now = new Date(STARTS_AT.getTime() + releaseOffsetMs);
+      await lock.release();
+      const [checkInResponse, cancelResponse] = await Promise.all([pendingCheckIn, pendingCancel]);
+      const outcome = async (response: Response): Promise<[number, string | null]> =>
+        [response.status, response.status >= 400 ? (await response.json()).error.code : null];
+      const cancelOutcome = await outcome(cancelResponse);
+      const checkInOutcome = await outcome(checkInResponse);
+      expect(allowedCancel, `unexpected cancellation outcome ${JSON.stringify(cancelOutcome)}`).toContainEqual(cancelOutcome);
+      expect(allowedCheckIn, `unexpected check-in outcome ${JSON.stringify(checkInOutcome)}`).toContainEqual(checkInOutcome);
+
+      const saved = await prisma.registration.findUniqueOrThrow({ where: { id: registration.id } });
+      expect({ status: saved.status, checkedIn: saved.checkedInAt !== null }).toEqual({ status: finalStatus, checkedIn });
+      // Invariant in every order: no CANCELLED registration of this event carries a check-in time.
+      expect(await prisma.registration.count({ where: { eventId: event.id, status: "CANCELLED", checkedInAt: { not: null } } })).toBe(0);
+    } finally {
+      await lock.release();
+      await Promise.allSettled([appCheckIn.close(), appCancel.close()]);
+    }
+  }, 20_000);
 });
