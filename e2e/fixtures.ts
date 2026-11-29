@@ -19,7 +19,10 @@ type UserKey = keyof typeof USERS;
 
 const databaseUrl = process.env.E2E_DATABASE_URL;
 if (!databaseUrl) throw new Error("E2E_DATABASE_URL must be supplied by scripts/run-e2e-tests.mjs.");
-const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+let pool: pg.Pool | undefined;
+function getPool(): pg.Pool {
+  return pool ??= new pg.Pool({ connectionString: databaseUrl, max: 2 });
+}
 
 let passwordHash: Promise<string> | undefined;
 
@@ -27,7 +30,7 @@ let passwordHash: Promise<string> | undefined;
 export async function resetDatabase(): Promise<Record<UserKey, string>> {
   passwordHash ??= argon2.hash(TEST_PASSWORD, { type: argon2.argon2id });
   const hash = await passwordHash;
-  const client = await pool.connect();
+  const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM registrations");
@@ -53,7 +56,7 @@ export async function resetDatabase(): Promise<Record<UserKey, string>> {
 }
 
 export async function createEvent(organizerId: string, title: string, capacity: number): Promise<string> {
-  const result = await pool.query<{ id: string }>(
+  const result = await getPool().query<{ id: string }>(
     `INSERT INTO events (id, "organizerId", title, description, "startsAt", location, capacity)
      VALUES (gen_random_uuid(), $1, $2, 'E2E fixture event', '2027-01-15T03:00:00Z', 'Hall E2E', $3) RETURNING id`,
     [organizerId, title, capacity],
@@ -62,24 +65,26 @@ export async function createEvent(organizerId: string, title: string, capacity: 
 }
 
 export async function insertRegistration(eventId: string, participantId: string): Promise<void> {
-  await pool.query(`INSERT INTO registrations (id, "eventId", "participantId") VALUES (gen_random_uuid(), $1, $2)`, [eventId, participantId]);
+  await getPool().query(`INSERT INTO registrations (id, "eventId", "participantId") VALUES (gen_random_uuid(), $1, $2)`, [eventId, participantId]);
 }
 
 export async function countRegistrations(eventId: string, participantId?: string): Promise<number> {
   const result = participantId
-    ? await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM registrations WHERE "eventId" = $1 AND "participantId" = $2`, [eventId, participantId])
-    : await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM registrations WHERE "eventId" = $1`, [eventId]);
+    ? await getPool().query<{ n: number }>(`SELECT count(*)::int AS n FROM registrations WHERE "eventId" = $1 AND "participantId" = $2`, [eventId, participantId])
+    : await getPool().query<{ n: number }>(`SELECT count(*)::int AS n FROM registrations WHERE "eventId" = $1`, [eventId]);
   return result.rows[0].n;
 }
 
 export async function eventIdByTitle(title: string): Promise<string> {
-  const result = await pool.query<{ id: string }>(`SELECT id FROM events WHERE title = $1`, [title]);
+  const result = await getPool().query<{ id: string }>(`SELECT id FROM events WHERE title = $1`, [title]);
   expect(result.rowCount).toBe(1);
   return result.rows[0].id;
 }
 
 export async function closePool(): Promise<void> {
-  await pool.end();
+  const current = pool;
+  pool = undefined;
+  if (current) await current.end();
 }
 
 export async function signIn(page: Page, user: UserKey): Promise<void> {
