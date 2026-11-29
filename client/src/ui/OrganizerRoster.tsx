@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthApiError } from "../api/auth";
 import { checkInRegistration, getAttendanceSummary, getOrganizerRoster, type AttendanceSummary, type OrganizerRosterEntry } from "../api/roster";
 import { formatBangkokDate } from "./format";
+import { useFocusAfterAction } from "./focus";
 
 interface Props {
   eventId: string;
@@ -56,6 +57,11 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   const [summaryNotFound, setSummaryNotFound] = useState(false);
   const [rosterNotFound, setRosterNotFound] = useState(false);
   const summaryRequest = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // QA-1: the check-in button is replaced by the check-in time, so move focus to the outcome instead of <body>.
+  const requestFocus = useFocusAfterAction(() => [feedbackRef.current, errorRef.current, headingRef.current]);
 
   const loadSummary = useCallback(async () => {
     const request = ++summaryRequest.current;
@@ -118,24 +124,25 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
       if (failure.reload) await Promise.all([load(), loadSummary()]);
     } finally {
       setPendingId(null);
+      requestFocus();
     }
   }
 
   return (
     <section className="dashboard-card" lang="th" aria-labelledby="organizer-roster-heading">
       <p className="eyebrow" lang="en">Organizer Workspace</p>
-      <h1 id="organizer-roster-heading">รายชื่อผู้ลงทะเบียน</h1>
+      <h1 id="organizer-roster-heading" ref={headingRef} tabIndex={-1}>รายชื่อผู้ลงทะเบียน</h1>
       <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดง เวลาที่สมัคร และสถานะเช็กชื่อของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">
         <button type="button" className="btn-secondary" onClick={onBack}>กลับไปกิจกรรมของฉัน</button>
         {error && !rosterNotFound && <button type="button" className="btn-secondary" onClick={() => void load()}>ลองโหลดอีกครั้ง</button>}
       </div>
-      {feedback && <p role={feedback.tone} className={feedback.tone === "alert" ? "login-error" : "event-notice"}>{feedback.text}</p>}
+      {feedback && <p role={feedback.tone} ref={feedbackRef} tabIndex={-1} className={feedback.tone === "alert" ? "login-error" : "event-notice"}>{feedback.text}</p>}
       {!rosterNotFound && !summaryNotFound && <AttendanceSummaryView summary={summary} loading={summaryLoading} error={summaryError} />}
       {!rosterNotFound && !summaryNotFound && summaryError && <button type="button" className="btn-secondary" onClick={() => void loadSummary()}>ลองโหลดสรุปอีกครั้ง</button>}
       <div className="event-list" aria-live="polite">
         {isLoading ? <p role="status">กำลังโหลดรายชื่อผู้ลงทะเบียน…</p>
-          : error ? <p role="alert" className="login-error">{error}</p>
+          : error ? <p role="alert" ref={errorRef} tabIndex={-1} className="login-error">{error}</p>
           : entries.length === 0 ? <p role="status">ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้</p>
           : <ol className="roster-list" aria-label="รายชื่อผู้ลงทะเบียน">
             {entries.map(entry => (

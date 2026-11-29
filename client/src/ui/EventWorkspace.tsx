@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { getEvents, getOrganizerEvents, publishEvent, type EventSummary } from "../api/events";
 import { classifyRegisterError, getMyRegistrations, hasActiveRegistration, registerForEvent, type MyRegistration } from "../api/registrations";
 import { AuthApiError, type CurrentUser } from "../api/auth";
 import { formatBangkokDate } from "./format";
 import { EventSettingsForm } from "./EventSettingsForm";
+import { useFocusAfterAction } from "./focus";
 
 interface Props { user: CurrentUser; onViewRoster?: (eventId: string) => void; }
 
@@ -29,6 +30,12 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
   const [fullEventIds, setFullEventIds] = useState<ReadonlySet<string>>(new Set());
   const [pendingEventId, setPendingEventId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const mineFailedRef = useRef<HTMLDivElement>(null);
+  // QA-1: the register button is disabled while pending (and stays disabled once registered),
+  // so move focus to the outcome instead of leaving it on <body>.
+  const requestFocus = useFocusAfterAction(() => [feedbackRef.current, mineFailedRef.current, headingRef.current]);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -143,6 +150,7 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
       }
     } finally {
       setPendingEventId(null);
+      requestFocus();
     }
   }
 
@@ -161,7 +169,7 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
   return (
     <section className="dashboard-card" lang="th" aria-labelledby="events-heading">
       <p className="eyebrow" lang="en">{organizer ? "Organizer Workspace" : "Participant Workspace"}</p>
-      <h1 id="events-heading">{organizer ? "จัดการกิจกรรมของฉัน" : "กิจกรรมที่เปิดเผยแพร่"}</h1>
+      <h1 id="events-heading" ref={headingRef} tabIndex={-1}>{organizer ? "จัดการกิจกรรมของฉัน" : "กิจกรรมที่เปิดเผยแพร่"}</h1>
       {organizer && <form className="event-form" onSubmit={handlePublish}>
         <h2>เผยแพร่กิจกรรม</h2>
         <label>ชื่อกิจกรรม<input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
@@ -174,12 +182,12 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
       {notice && <p role="status" className="event-notice">{notice}</p>}
       {error && <p role="alert" className="login-error">{error}</p>}
       {feedback && (feedback.tone === "error"
-        ? <p role="alert" className="login-error registration-feedback">{feedback.text}</p>
+        ? <p role="alert" ref={feedbackRef} tabIndex={-1} className="login-error registration-feedback">{feedback.text}</p>
         : feedback.tone === "warning"
-        ? <p role="alert" className="registration-feedback registration-feedback-warning">{feedback.text}</p>
-        : <p role="status" className={`event-notice registration-feedback registration-feedback-${feedback.tone}`}>{feedback.text}</p>)}
+        ? <p role="alert" ref={feedbackRef} tabIndex={-1} className="registration-feedback registration-feedback-warning">{feedback.text}</p>
+        : <p role="status" ref={feedbackRef} tabIndex={-1} className={`event-notice registration-feedback registration-feedback-${feedback.tone}`}>{feedback.text}</p>)}
       {!organizer && myRegistrationsFailed && (
-        <div className="registration-check" role="alert">
+        <div className="registration-check" role="alert" ref={mineFailedRef} tabIndex={-1}>
           <span>โหลดรายการของฉันไม่สำเร็จ จึงยังสมัครไม่ได้</span>
           <button type="button" className="btn-secondary" onClick={() => void loadMine()}>ตรวจรายการของฉัน</button>
         </div>
