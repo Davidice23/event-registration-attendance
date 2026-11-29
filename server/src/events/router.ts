@@ -13,6 +13,7 @@ import {
 } from "./service.js";
 import { listOrganizerRoster } from "./roster.js";
 import { CHECK_IN_ERROR_STATUS, CheckInError, checkInRegistration } from "./check-in.js";
+import { getAttendanceSummary } from "./attendance-summary.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -94,6 +95,26 @@ export function createEventsRouter(prisma: PrismaClient, clock: () => Date = () 
         return res.status(CHECK_IN_ERROR_STATUS[error.code]).json({ error: { code: error.code, message: error.message } });
       }
       return res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unable to check in." } });
+    }
+  });
+
+  // F-08: perform the same auth, UUID and query checks as the owner-scoped roster.
+  router.get("/organizer/events/:eventId/attendance-summary", noStore, requireAuth, requireRole([Role.ORGANIZER]), async (req: Request, res: Response) => {
+    const eventId = String(req.params.eventId);
+    if (!UUID.test(eventId)) {
+      return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Event ID must be a UUID." } });
+    }
+    if (Object.keys(req.query).length > 0) {
+      return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Query parameters are not accepted." } });
+    }
+    try {
+      const summary = await getAttendanceSummary(prisma, eventId, req.currentUser!.id);
+      if (summary === null) {
+        return res.status(404).json({ error: { code: "NOT_FOUND", message: "Event not found." } });
+      }
+      return res.status(200).json({ data: summary });
+    } catch {
+      return res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unable to load attendance summary." } });
     }
   });
 
