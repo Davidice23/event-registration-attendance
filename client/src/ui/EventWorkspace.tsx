@@ -194,7 +194,7 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
             <div><dt>ปิดรับสมัคร</dt><dd>{formatBangkokDate(item.registrationClosesAt ?? item.startsAt)}</dd></div>
             <div><dt>สถานะ</dt><dd>{item.isOpen ? (item.activeCount >= item.capacity ? "เต็ม" : "เปิดรับ") : "ปิดรับ"}</dd></div>
           </dl>
-          {organizer && Date.now() < Date.parse(item.startsAt) && <EventSettingsForm key={`${item.id}-${item.capacity}-${item.registrationClosesAt}`} event={item} onSaved={saved => setEvents(current => current.map(e => e.id === saved.id ? saved : e))} onUncertain={() => void refresh()} />}
+          {organizer && Date.now() < Date.parse(item.startsAt) && <EventSettingsForm key={item.id} event={item} onSaved={saved => setEvents(current => current.map(e => e.id === saved.id ? saved : e))} onUncertain={() => { setNotice("ไม่แน่ใจว่าบันทึกการตั้งค่าสำเร็จหรือไม่ จึงโหลดรายการกิจกรรมใหม่แล้ว โปรดตรวจค่าก่อนลองอีกครั้ง"); void refresh(); }} />}
           {organizer && <button type="button" className="btn-secondary btn-roster" onClick={() => onViewRoster?.(item.id)}>ดูรายชื่อผู้ลงทะเบียน</button>}
           {!organizer && registerButton(item)}
         </article>)}

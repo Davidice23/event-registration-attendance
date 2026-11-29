@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { SettingsOutcomeUnknownError, updateEventSettings, type EventSettingsInput, type EventSummary } from "../api/events";
 import { AuthApiError } from "../api/auth";
 
@@ -51,6 +51,13 @@ export function EventSettingsForm({ event, onSaved, onUncertain }: Props) {
   const [deadline, setDeadline] = useState(toBangkokLocalInput(event.registrationClosesAt));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Keep the inputs in step with the server value after a save or a reload, without remounting
+  // the form (a remount would drop the "saved" confirmation before the user can read it).
+  useEffect(() => {
+    setCapacity(String(event.capacity));
+    setDeadline(toBangkokLocalInput(event.registrationClosesAt));
+  }, [event.capacity, event.registrationClosesAt]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
