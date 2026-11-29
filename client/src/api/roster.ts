@@ -13,6 +13,36 @@ export interface CheckInResult {
   checkedInAt: string;
 }
 
+export interface AttendanceSummary {
+  eventId: string;
+  capacity: number;
+  activeRegistrations: number;
+  checkedIn: number;
+  notCheckedIn: number;
+}
+
+/** Fetch the authenticated owner's summary once; callers decide when to refresh. */
+export async function getAttendanceSummary(eventId: string): Promise<AttendanceSummary> {
+  const response = await fetch(`/api/organizer/events/${encodeURIComponent(eventId)}/attendance-summary`);
+  if (!response.ok) {
+    let code = "UNKNOWN_ERROR";
+    let message = "The request could not be completed.";
+    try {
+      const payload = await response.json() as ApiErrorPayload;
+      if (payload.error) ({ code, message } = payload.error);
+    } catch { /* Preserve the safe fallback. */ }
+    throw new AuthApiError(message, code);
+  }
+  const payload = await response.json() as { data?: AttendanceSummary };
+  const data = payload.data;
+  if (!data || data.eventId !== eventId ||
+      ![data.capacity, data.activeRegistrations, data.checkedIn, data.notCheckedIn].every(value => Number.isSafeInteger(value) && value >= 0) ||
+      data.checkedIn + data.notCheckedIn !== data.activeRegistrations) {
+    throw new Error("Invalid attendance summary response.");
+  }
+  return data;
+}
+
 /** The check-in POST may or may not have committed (network failure, 5xx, unreadable 200): reload, never retry. */
 export class CheckInOutcomeUnknownError extends Error {
   constructor() {

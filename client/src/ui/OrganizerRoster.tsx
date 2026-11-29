@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthApiError } from "../api/auth";
-import { checkInRegistration, getOrganizerRoster, type OrganizerRosterEntry } from "../api/roster";
+import { checkInRegistration, getAttendanceSummary, getOrganizerRoster, type AttendanceSummary, type OrganizerRosterEntry } from "../api/roster";
 import { formatBangkokDate } from "./format";
 
 interface Props {
@@ -11,6 +11,22 @@ interface Props {
 type Feedback = { tone: "status" | "alert"; text: string };
 
 const UNCERTAIN = "ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
+
+export function AttendanceSummaryView({ summary, loading, error }: { summary: AttendanceSummary | null; loading: boolean; error: string | null }) {
+  return (
+    <section aria-labelledby="attendance-summary-heading">
+      <h2 id="attendance-summary-heading">สรุปการเข้าร่วม</h2>
+      {loading ? <p role="status">กำลังโหลดสรุปการเข้าร่วม…</p>
+        : error ? <p role="alert" className="login-error">{error}</p>
+        : summary && <dl>
+          <div><dt>ผู้ลงทะเบียน ACTIVE</dt><dd>{summary.activeRegistrations}</dd></div>
+          <div><dt>เช็กชื่อแล้ว</dt><dd>{summary.checkedIn}</dd></div>
+          <div><dt>ยังไม่เช็กชื่อ</dt><dd>{summary.notCheckedIn}</dd></div>
+          <div><dt>ที่นั่ง</dt><dd>{summary.capacity}</dd></div>
+        </dl>}
+    </section>
+  );
+}
 
 /** Maps a check-in failure to Thai feedback and whether the roster must be reloaded instead of retried. */
 export function describeCheckInFailure(cause: unknown): Feedback & { reload: boolean } {
@@ -33,6 +49,27 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const summaryRequest = useRef(0);
+
+  const loadSummary = useCallback(async () => {
+    const request = ++summaryRequest.current;
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      const result = await getAttendanceSummary(eventId);
+      if (request === summaryRequest.current) setSummary(result);
+    } catch {
+      if (request === summaryRequest.current) {
+        setSummary(null);
+        setSummaryError("โหลดสรุปการเข้าร่วมไม่สำเร็จ กรุณาลองอีกครั้ง");
+      }
+    } finally {
+      if (request === summaryRequest.current) setSummaryLoading(false);
+    }
+  }, [eventId]);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -50,6 +87,10 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   }, [eventId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void loadSummary();
+    return () => { summaryRequest.current += 1; };
+  }, [loadSummary]);
 
   async function handleCheckIn(entry: OrganizerRosterEntry) {
     if (pendingId) return;
@@ -59,10 +100,11 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
       const result = await checkInRegistration(eventId, entry.registrationId);
       setEntries(current => current.map(row => row.registrationId === result.registrationId ? { ...row, checkedInAt: result.checkedInAt } : row));
       setFeedback({ tone: "status", text: `เช็กชื่อ ${entry.participantDisplayName} แล้ว` });
+      await loadSummary();
     } catch (cause) {
       const failure = describeCheckInFailure(cause);
       setFeedback({ tone: failure.tone, text: failure.text });
-      if (failure.reload) await load();
+      if (failure.reload) await Promise.all([load(), loadSummary()]);
     } finally {
       setPendingId(null);
     }
@@ -78,6 +120,8 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
         {error && <button type="button" className="btn-secondary" onClick={() => void load()}>ลองโหลดอีกครั้ง</button>}
       </div>
       {feedback && <p role={feedback.tone} className={feedback.tone === "alert" ? "login-error" : "event-notice"}>{feedback.text}</p>}
+      <AttendanceSummaryView summary={summary} loading={summaryLoading} error={summaryError} />
+      {summaryError && <button type="button" className="btn-secondary" onClick={() => void loadSummary()}>ลองโหลดสรุปอีกครั้ง</button>}
       <div className="event-list" aria-live="polite">
         {isLoading ? <p role="status">กำลังโหลดรายชื่อผู้ลงทะเบียน…</p>
           : error ? <p role="alert" className="login-error">{error}</p>
