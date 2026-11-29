@@ -1,6 +1,6 @@
-# Sprint 2 — F-05/F-06 สัญญาและแผนทดสอบฉบับเสนอ
+# Sprint 2 — F-05/F-06 สัญญาและแผนทดสอบ v1.0
 
-สถานะ: **DRAFT v3 — เพิ่มขอบเขต PR รากฐานและนโยบาย recovery ตาม feedback ของ Khawpun; ยังไม่ได้ล็อกสัญญา**  
+สถานะ: **v1.0 — ข้อตกลงเนื้อหาหลัก; รอ Khawpun124 อนุมัติ PR #54 หลังแก้ไข**. ข้าวปุ้นยืนยันกฎและขอบเขตใน [review](https://github.com/Davidice23/event-registration-attendance/pull/54#pullrequestreview-6102739445) แต่ขอแก้ก่อน approve; การอนุมัติ PR และการ merge จะตรวจจาก GitHub ตามจริง ไม่ใช่อ้างว่าเสร็จล่วงหน้า  
 ทีม TH-040 Pun&Ice · Event Registration and Attendance · 29 พ.ย. 2026
 
 ## 1. ฐานและขอบเขต
@@ -11,7 +11,7 @@
 - อ้างอิง FR-03, FR-05, FR-06, BR-02–BR-05, NFR-01/NFR-02 และสัญญา F-03/F-04 เดิม; BR-06 เผยแพร่ก่อนเริ่ม 24 ชั่วโมงเป็นคนละกฎกับ deadline สมัคร
 - ก่อนเริ่ม implementation ตรวจ remote refs, งานของสมาชิกทั้งสอง และ checkout แยกที่สะอาด ห้ามทับไฟล์ที่แก้ค้าง
 
-## 2. ข้อเสนอทางธุรกิจ — รอยืนยัน
+## 2. ข้อกำหนดทางธุรกิจ
 
 1. Registration มี `ACTIVE` และ `CANCELLED`; ยกเลิกเปลี่ยนสถานะพร้อม `cancelledAt` ไม่ลบประวัติ และหลัง commit คืนที่นั่งหนึ่งที่
 2. ยกเลิกได้เฉพาะเจ้าของที่เป็น Participant ก่อน deadline; ถ้า ID ที่ขอยกเลิกเป็น `CANCELLED` แล้ว คืน `409 ALREADY_CANCELLED` โดยไม่เปลี่ยนข้อมูล แม้เจ้าของจะมีรายการ ACTIVE ใหม่ในกิจกรรมเดียวกัน การยกเลิกเจาะจง ID เดิมเท่านั้น
@@ -22,18 +22,18 @@
 7. เปิดรับใหม่ได้ก่อน event เริ่มโดยแก้ deadline เป็นค่าใหม่ `now < x ≤ startsAt` หรือล้างเป็น `null` เพื่อกลับไปใช้ startsAt; ไม่เก็บสถานะเปิด/ปิดแยก. Roster แสดงเฉพาะ ACTIVE; Participant เห็นประวัติ CANCELLED เฉพาะของตน
 8. duplicate มาก่อน closed และ full ตามลำดับในข้อ 3; ตรวจธุรกิจภายใต้ Event lock
 
-### สิ่งที่ให้ teammate ยืนยันในการรีวิว
+### บันทึกการทบทวน
 
-- รับทราบ baseline change, API และ regression ตามข้อ 2–4, การใช้ SQL migration โดยไม่เพิ่ม Prisma Preview flag และนโยบาย recovery. Khawpun ตอบรับส่วน F-06 ตามข้อ 5 แล้ว; การรับงานไม่เท่ากับการอนุมัติสัญญาทั้งฉบับ
+- Khawpun124 ยืนยัน baseline change, owner-before-body, API, ข้อความ error, migration/P2002, recovery และเจ้าของ concurrency ใน [review PR #54](https://github.com/Davidice23/event-registration-attendance/pull/54#pullrequestreview-6102739445); สถานะ review ยังเป็น changes requested จนกว่าเขาจะ approve ฉบับแก้ไข. ติดตาม F-05 ใน #55 และ F-06 ใน #56
 
-## 3. UI / API / ข้อมูล — ข้อเสนอรอรีวิว
+## 3. ข้อกำหนด UI / API / ข้อมูล
 
 - Participant: หน้ากิจกรรมแสดงเปิดรับ/ปิดรับ/เต็ม/สมัครแล้ว และเวลา ICT; รายการของฉันแยก active/history พร้อมยืนยันก่อนยกเลิก, loading/error, อ่านผลกลับหลัง request ไม่ retry อัตโนมัติเมื่อผลไม่แน่ใจ
 - Organizer: ระบุ deadline และ capacity, เห็น active count และข้อความปฏิเสธเมื่อค่าขัดกติกา; ห้ามพึ่ง UI เพื่อบังคับสิทธิ์
 
 ### API และข้อมูลที่ UI ใช้
 
-| เส้นทาง | สัญญาที่เสนอ |
+| เส้นทาง | ข้อกำหนด |
 |---|---|
 | `POST /api/events` | เพิ่ม `registrationClosesAt?: string \| null` ใน payload เดิมและ `validateCreateEvent`. ไม่ส่งหรือส่ง `null` เท่ากับไม่มี override. คง BR-06 ของ Lab 7: `startsAt = T+24h` ผ่าน, น้อยกว่า 1 ms ไม่ผ่าน และคงข้อความ format/lead-time เดิม |
 | `PATCH /api/events/:id` | เฉพาะ Organizer เจ้าของ รับ `{ capacity?, registrationClosesAt? }`; ไม่ส่ง key = ไม่แก้ค่านั้น, `registrationClosesAt: null` = ล้าง override, `capacity: null` ไม่รับ. สำเร็จ `200 { data: EventSummary }` หลัง commit |
@@ -48,12 +48,12 @@ UI ใช้รายการ **ACTIVE เท่านั้น** ตัดส�
 
 - คง middleware เดิมและตัวตนจาก session; ไม่รับ owner/participant ID จาก body. สำหรับ POST/PATCH: guard `403 CSRF_REJECTED` (Origin) → `415 UNSUPPORTED_MEDIA_TYPE` → JSON parse ผิด `400 VALIDATION_ERROR: Malformed JSON payload.` → `401` → `403` role → `400 VALIDATION_ERROR` UUID ผิดก่อน query Event/Registration → ลำดับ handler ด้านล่าง. ขึ้นกับเงื่อนไข guard เดิมและ parser ไม่ใช่การเปลี่ยน middleware; ทดสอบลำดับจริงด้วย request ที่มีข้อผิดพลาดหลายอย่าง. Missing Content-Type ได้ 415 ก่อน handler
 - **สมัคร:** คงการตรวจ body แบบ Sprint 1 → lock Event → `404 NOT_FOUND` → `409 ALREADY_REGISTERED` → `409 REGISTRATION_CLOSED` → `409 EVENT_FULL`. Duplicate ยังมาก่อนปิดและเต็ม
-- **ยกเลิก:** หา Event จาก registration ที่ scope ด้วยเจ้าของ → lock Event และอ่านรายการของเจ้าของซ้ำ → `404 NOT_FOUND` สำหรับไม่พบ/ของคนอื่น → ตรวจ body ต้องเป็น object ว่าง `{}`; field ใดๆ รวม participantId, body แบบอื่น หรือไม่มี body ให้ 400 → `409 ALREADY_CANCELLED` → `409 REGISTRATION_CLOSED`. 404 ของไม่พบและไม่ใช่เจ้าของใช้รูปแบบเดียวกัน. Body convention เหมือนสมัคร แต่ลำดับ owner-before-body สำหรับยกเลิกต้องยืนยันในรีวิวและเทส no-leak; malformed JSON ยังถูก parser ปฏิเสธก่อน handler
+- **ยกเลิก:** หา Event จาก registration ที่ scope ด้วยเจ้าของ → lock Event และอ่านรายการของเจ้าของซ้ำ → `404 NOT_FOUND` สำหรับไม่พบ/ของคนอื่น → ตรวจ body ต้องเป็น object ว่าง `{}`; field ใดๆ รวม participantId, body แบบอื่น หรือไม่มี body ให้ 400 → `409 ALREADY_CANCELLED` → `409 REGISTRATION_CLOSED`. 404 ของไม่พบและไม่ใช่เจ้าของใช้รูปแบบเดียวกัน. Body convention เหมือนสมัคร; ต้องมี integration test ส่ง JSON ที่ parse ได้แต่ body ผิดบน registration ของผู้อื่น และเปรียบเทียบ status และ response body ทุกตัวอักษรกับกรณีไม่พบ ID เพื่อพิสูจน์ no-leak; malformed JSON ยังถูก parser ปฏิเสธก่อน handler
 - **PATCH:** lock Event ที่ scope ด้วย Organizer จาก session → `404 NOT_FOUND` ก่อนตรวจ body เสมอ (แม้ body ผิด) → `400 VALIDATION_ERROR` สำหรับ shape/type/format และ boundary ของฟิลด์ตามกฎด้านล่าง → `409 EVENT_STARTED` → `409 CAPACITY_BELOW_ACTIVE`. ใช้ Event ที่ล็อกและตรวจเจ้าของแล้วในการตรวจและเขียน; ไม่ใช้ count ก่อน lock
 - **PATCH body:** ต้องเป็น JSON object ที่มีอย่างน้อยหนึ่ง key ที่รู้จัก; `{}`, arrays, null ทั้ง body, ฟิลด์ไม่รู้จัก, capacity ผิดชนิด/ขอบเขต และ deadline ผิดรูปแบบตอบ 400. รวบรวมทุกข้อที่ตรวจได้ใน response เดียว `{ error: { code: "VALIDATION_ERROR", message: "Event details are invalid.", fields: { ... } } }`; ใช้ `body` สำหรับ shape/empty และ key เดิมสำหรับ error รายฟิลด์. ก่อนเริ่มกิจกรรมให้รวม deadline นอกช่วง `T < x ≤ startsAt` ใน fields ด้วย; เมื่อกิจกรรมเริ่มแล้ว ตรวจรูปแบบและชนิดตามเดิมแต่ไม่ตรวจช่วง deadline ที่เป็นไปไม่ได้แล้ว เพื่อให้ payload ที่รูปแบบถูกต้องได้ `EVENT_STARTED`. POST ใช้รูปแบบ field errors เดิมรวม deadline โดยไม่เปลี่ยนข้อความ BR-06
 - ทุก business conflict ตรวจหลังได้ lock; ใช้ server clock ที่ inject ได้หนึ่งครั้งต่อ operation **หลังได้ lock**. POST สร้าง Event ใช้เวลาเดียวกับ validation ของ Lab 7. ใช้ helper ล็อก Event ร่วมกันใน transaction สำหรับสมัคร ยกเลิก และแก้ Event; คงการจัดการ lock timeout/rollback เดิมและไม่ทำ network call ภายใน transaction
 
-### ข้อความ API ที่เสนอให้ version ในสัญญา
+### ข้อความ API ที่ version ในสัญญา
 
 | Code / field | Message |
 |---|---|
@@ -68,7 +68,7 @@ UI ใช้รายการ **ACTIVE เท่านั้น** ตัดส�
 | fields.body ไม่ใช่ object | Request body must be a JSON object. |
 | field ไม่รู้จัก / capacity | Unexpected field. / Must be an integer from 1 to 2147483647. |
 
-UI แปลจาก code/field เป็นไทย; ให้ reviewer ยืนยันข้อความก่อน lock และคง format error และ BR-06 เดิม
+UI แปลจาก code/field เป็นไทย; ข้อความตามตารางได้รับการยืนยันในรีวิว และคง format error และ BR-06 เดิม
 
 ### การตัดสินใจเรื่อง migration และ CI
 
@@ -79,7 +79,7 @@ UI แปลจาก code/field เป็นไทย; ให้ reviewer ย�
 - ทดสอบ migration ทั้งฐานใหม่และฐานจำลองที่ใช้ migrations/seed ของ Sprint 1 ก่อนนำ migration ใหม่เข้า; ใช้ข้อมูลสังเคราะห์เท่านั้น. ก่อน release ต้องทบทวน compatibility ของ revision เก่ากับ schema ใหม่และแผน recovery; การย้อน image ไม่ได้ย้อน schema
 - **Recovery หลังมีแถว `CANCELLED`: รองรับเฉพาะ roll-forward.** แก้ด้วย revision หรือ migration ใหม่ที่ยังเข้าใจสถานะและรักษาประวัติเดิม ห้ามย้อนแอปไปใช้ logic ของ Sprint 1 ที่นับทุกแถวเป็นที่นั่ง หรือคืน unique index เดิมที่ไม่อนุญาตประวัติหลายแถวต่อคน/กิจกรรม แม้ยังไม่มีแถว `CANCELLED` ก็ห้ามสันนิษฐานว่า image เก่าเข้ากับ schema ใหม่ได้โดยไม่ตรวจ
 
-## 4. Acceptance criteria และ STS — ร่างก่อน implementation
+## 4. Acceptance criteria และ STS — ก่อน implementation
 
 | AC | เกณฑ์สังเกตได้ | STS |
 |---|---|---|
@@ -93,7 +93,7 @@ UI แปลจาก code/field เป็นไทย; ให้ reviewer ย�
 
 ทุกแถวด้านล่างสถานะ **PLANNED / ยังไม่ได้รัน**. ทดสอบ API/DB บน PostgreSQL แยกและใช้ fixed clock/fixture เวลาอิง `T` ตั้งแต่ RED
 
-| ID | ระดับ | อินพุต/สถานการณ์ | ผลที่เสนอและสิ่งที่ต้องตรวจ |
+| ID | ระดับ | อินพุต/สถานการณ์ | ผลที่คาดและสิ่งที่ต้องตรวจ |
 |---|---|---|---|
 | S2-T01 | API/DB | เจ้าของยกเลิก ACTIVE ก่อน cutoff | 200 หลัง commit; ID เดิม; status/time ตรง; active count ลดหนึ่งและ roster ไม่รวมแถวนี้; รายการหน้าเจ้าของอ่านประวัติได้ |
 | S2-T02 | API/DB | ID เก่าที่ยกเลิกแล้ว ทั้งก่อน/หลัง cutoff และหลังสมัครใหม่; ID ไม่พบ | 409 ALREADY_CANCELLED สำหรับ ID เก่า / 404 สำหรับไม่พบ; แถว ACTIVE ใหม่และที่นั่งไม่เปลี่ยน |
