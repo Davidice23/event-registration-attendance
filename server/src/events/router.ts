@@ -12,6 +12,7 @@ import {
   validateCreateEvent,
 } from "./service.js";
 import { listOrganizerRoster } from "./roster.js";
+import { CHECK_IN_ERROR_STATUS, CheckInError, checkInRegistration } from "./check-in.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,6 +73,27 @@ export function createEventsRouter(prisma: PrismaClient, clock: () => Date = () 
         return res.status(EVENT_UPDATE_ERROR_STATUS[error.code]).json(body);
       }
       return res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unable to update event." } });
+    }
+  });
+
+  // F-07 check-in (contract v1.0): auth/role before UUID checks; the service answers one 404 before the body.
+  router.post("/organizer/events/:eventId/registrations/:registrationId/check-in", noStore, requireAuth, requireRole([Role.ORGANIZER]), async (req: Request, res: Response) => {
+    const eventId = String(req.params.eventId);
+    const registrationId = String(req.params.registrationId);
+    if (!UUID.test(eventId)) {
+      return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Event ID must be a UUID." } });
+    }
+    if (!UUID.test(registrationId)) {
+      return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Registration ID must be a UUID." } });
+    }
+    try {
+      const result = await checkInRegistration(prisma, { eventId, registrationId, organizerId: req.currentUser!.id, body: req.body }, clock);
+      return res.status(200).json({ data: result });
+    } catch (error) {
+      if (error instanceof CheckInError) {
+        return res.status(CHECK_IN_ERROR_STATUS[error.code]).json({ error: { code: error.code, message: error.message } });
+      }
+      return res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unable to check in." } });
     }
   });
 

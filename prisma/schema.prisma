@@ -68,6 +68,8 @@ model Registration {
   registeredAt  DateTime           @default(now()) @db.Timestamptz(6)
   status        RegistrationStatus @default(ACTIVE)
   cancelledAt   DateTime?          @db.Timestamptz(6)
+  // F-07: set once by the owning Organizer at or after startsAt; CHECK keeps it ACTIVE-only (SQL migration).
+  checkedInAt   DateTime?          @db.Timestamptz(6)
   event         Event              @relation(fields: [eventId], references: [id], onDelete: Restrict)
   participant   User               @relation("RegistrationParticipant", fields: [participantId], references: [id], onDelete: Restrict)
 
