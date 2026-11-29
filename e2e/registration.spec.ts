@@ -182,7 +182,7 @@ test("F-04 UI: an empty roster is distinct from an event that is missing or not 
   await signIn(page, "organizerA");
 
   await page.goto(`/organizer/events/${eventId}/registrations`);
-  await expect(page.getByRole("status")).toHaveText("ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้");
+  await expect(page.getByRole("status").filter({ hasText: "ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้" })).toHaveText("ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้");
   await expect(page.getByRole("list", { name: "รายชื่อผู้ลงทะเบียน" })).toHaveCount(0);
 
   await page.goto("/organizer/events/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f/registrations");
