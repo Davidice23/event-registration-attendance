@@ -35,7 +35,7 @@
 | 7 | Manual QA: F-05 keyboard/mobile, F-06 + F-07 + F-08 screen reader บน build จาก candidate SHA | **Davidice23** | **Khawpun124** | 3, 5, 9a | 9 ธ.ค. | PLANNED — ยังไม่มีผล manual; บันทึก environment, SHA, ขั้นตอน, ผลจริง และหลักฐาน |
 | 8 | อัปเดต SRS/SDS/traceability สำหรับ Sprint 3 หลัง regression และ manual QA | **Davidice23** | **Khawpun124** | 2–7, 9a | 10 ธ.ค. | IN PROGRESS — PR #75 (`3c6f923`) เป็น interim; Khawpun124 เขียนและ Davidice23 อนุมัติ. เติมผลแถว 6–7 โดยไม่อ้าง PASS ล่วงหน้า |
 | 9a | เตรียม candidate: freeze SHA ของ `staging` และเปิด release PR `staging → main` โดยยังไม่ merge | Khawpun124 | Davidice23 | 1–5 | 8 ธ.ค. | PLANNED — บันทึก SHA/PR; หลัง freeze ห้ามเปลี่ยน SHA จนทดสอบเสร็จ |
-| 9b | Merge release PR `staging → main` → auto-deploy → tag → post-deploy check | Davidice23 (merge หลังผ่าน gate); Khawpun124 (tag/post-deploy) | — (release PR reviewer คือ Khawpun124 ในแถว 9a; Davidice23 confirmation เป็น gate แยก ไม่ใช่ review) | 6–8, 9a และ Davidice23 ยืนยัน | 11 ธ.ค. | PLANNED — Khawpun124 ต้อง APPROVE release PR บน candidate SHA เดียวกับแถว 6–7; Davidice23 ยืนยันเป็นลายลักษณ์อักษรก่อน merge; หลัง auto-deploy Khawpun124 ตรวจ revision/digest และบันทึก tag |
+| 9b | Merge `main` → deploy → tag → post-deploy check | Khawpun124 เตรียม | **Davidice23 ยืนยันก่อน merge** | 6–8, 9a และการยืนยันจาก Davidice23 | 11 ธ.ค. | PLANNED — ห้าม merge/deploy ก่อนทุก gate ผ่านและ Davidice23 ยืนยัน |
 | 10 | PDF Final | Khawpun124 | Davidice23 | 9b | 12 ธ.ค. | PLANNED |
 
 ## แผนปัจจุบัน (v2.5)
@@ -51,7 +51,7 @@
 | 7 | Manual QA: F-05 keyboard/mobile, F-06 + F-07 + F-08 screen reader บน build จาก candidate SHA | **Davidice23** | **Khawpun124** | 3, 5, 9a | 9 ธ.ค. | PLANNED — ยังไม่มีผล manual; บันทึก environment, SHA, ขั้นตอน, ผลจริง และหลักฐาน |
 | 8 | อัปเดต SRS/SDS/traceability สำหรับ Sprint 3 หลัง regression และ manual QA | **Davidice23** | **Khawpun124** | 2–7, 9a | 10 ธ.ค. | IN PROGRESS — PR #75 (`3c6f923`) เป็น interim; Khawpun124 เขียนและ Davidice23 อนุมัติ. เติมผลแถว 6–7 โดยไม่อ้าง PASS ล่วงหน้า |
 | 9a | เตรียม candidate: freeze SHA ของ `staging` และเปิด release PR `staging → main` โดยยังไม่ merge | **Davidice23** | **Khawpun124** | 1–5 | 8 ธ.ค. | PLANNED — บันทึก SHA/PR; หลัง freeze ห้ามเปลี่ยน SHA จนทดสอบเสร็จ; ยังไม่มีการ merge/deploy |
-| 9b | Merge `main` → deploy → tag → post-deploy check | Khawpun124 เตรียม | **Davidice23 ยืนยันก่อน merge** | 6–8, 9a และการยืนยันจาก Davidice23 | 11 ธ.ค. | PLANNED — ห้าม merge/deploy ก่อนทุก gate ผ่านและ Davidice23 ยืนยัน |
+| 9b | Merge release PR `staging → main` → auto-deploy → tag → post-deploy check | Davidice23 (merge หลังผ่าน gate); Khawpun124 (tag/post-deploy) | — (release PR reviewer คือ Khawpun124 ในแถว 9a; Davidice23 confirmation เป็น gate แยก ไม่ใช่ review) | 6–8, 9a และ Davidice23 ยืนยัน | 11 ธ.ค. | PLANNED — Khawpun124 ต้อง APPROVE release PR บน candidate SHA เดียวกับแถว 6–7; Davidice23 ยืนยันเป็นลายลักษณ์อักษรก่อน merge; หลัง auto-deploy Khawpun124 ตรวจ revision/digest และบันทึก tag |
 | 10 | PDF Final | Khawpun124 | Davidice23 | 9b | 12 ธ.ค. | PLANNED |
 
 ## Change log
