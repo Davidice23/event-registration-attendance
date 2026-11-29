@@ -1,6 +1,6 @@
 # S1-02 — System-Level Software Design Specification
 
-**สถานะ ณ 14 พ.ย. 2026:** v0.2 — ทีมยืนยันตามคำแจ้งของ Davidice23; เอกสารผ่าน PR #1; implementation F-01–F-04 ผ่าน PR #8–#12 เข้า `staging`; integrated local test/build ผ่านบน tree ปัจจุบัน. ยังไม่มี reviewed release บน `main`, tag/SHA ของ release หรือการตรวจรับจากอาจารย์; ดูผลจริงและ gate ที่เหลือใน [Sprint 1 index](README.md)<br>**Amendment ณ 28 พ.ย. 2026:** v0.3 amendment สำหรับ Lab 7 CR #49; ดู change record ใน §6.<br>
+**สถานะ ณ 14 พ.ย. 2026:** v0.2 — ทีมยืนยันตามคำแจ้งของ Davidice23; เอกสารผ่าน PR #1; implementation F-01–F-04 ผ่าน PR #8–#12 เข้า `staging`; integrated local test/build ผ่านบน tree ปัจจุบัน. ยังไม่มี reviewed release บน `main`, tag/SHA ของ release หรือการตรวจรับจากอาจารย์; ดูผลจริงและ gate ที่เหลือใน [Sprint 1 index](README.md)<br>**Amendment ณ 28 พ.ย. 2026:** v0.3 amendment สำหรับ Lab 7 CR #49; ดู change record ใน §6.<br>**Amendment ณ 30 พ.ย. 2026:** v0.4 — ปรับ §2–§4 ให้ตรงกับ Sprint 2 ที่ merge เข้า `staging` `14206fb` (ยังไม่ release บน `main`); ดู change record ใน §6.<br>
 **โครงการ:** Event Registration and Attendance System (Theme 3), เวิร์กช็อปมหาวิทยาลัยที่มีที่นั่งจำกัด<br>
 **ฐานข้อกำหนด:** [S1-01 v0.1 (D-01 ถึง D-06)](s1-01-product-scope-and-baseline.md)<br>
 **สัญญาและชุดทดสอบที่วางแผน:** [Sprint 1 Feature Contracts & STS](s1-02-feature-contracts-and-sts.md)
@@ -34,14 +34,19 @@ PostgreSQL: Users, Sessions, Events, Registrations
 |---|---|---|
 | `User` | `id` UUID, `email` canonical, `displayName`, `role`, `passwordHash` | Email trim/lowercase และ unique; บทบาท `ORGANIZER` หรือ `PARTICIPANT` อย่างเดียว; ไม่เก็บรหัสผ่าน plaintext |
 | `Session` | `tokenHash`, `userId`, `createdAt`, `expiresAt` | `tokenHash` เป็นคีย์ unique; FK ไป User; index สำหรับหมดอายุ; เก็บเฉพาะ hash ของ opaque token |
-| `Event` | `id` UUID, `organizerId`, `title`, `description`, `startsAt`, `location`, `capacity`, `createdAt` | FK ไป User, index `organizerId`; `capacity` เป็น DB integer พร้อม `CHECK (capacity > 0)`; ทุกแถวที่สร้างสำเร็จคือเผยแพร่แล้ว ไม่ต้องมี draft/status |
-| `Registration` | `id` UUID, `eventId`, `participantId`, `registeredAt` | FK ไป Event และ User; unique `(eventId, participantId)`; index สำหรับรายการของ Participant; ทุกแถวเป็น active ใน Sprint 1 |
+| `Event` | `id` UUID, `organizerId`, `title`, `description`, `startsAt`, `location`, `capacity`, `registrationClosesAt` (nullable, Sprint 2), `createdAt` | FK ไป User, index `organizerId`; `capacity` เป็น DB integer พร้อม `CHECK (capacity > 0)`; ทุกแถวที่สร้างสำเร็จคือเผยแพร่แล้ว ไม่ต้องมี draft/status; effective cutoff = `registrationClosesAt ?? startsAt` (คำนวณ ไม่เก็บสถานะเปิด/ปิด) |
+| `Registration` | `id` UUID, `eventId`, `participantId`, `registeredAt`, `status` (`ACTIVE`/`CANCELLED`, Sprint 2), `cancelledAt` (nullable) | FK ไป Event และ User; **Sprint 2:** partial unique `registrations_active_eventId_participantId_key` บน `(eventId, participantId) WHERE status = 'ACTIVE'` แทน unique เดิม; `CHECK` ให้ ACTIVE ไม่มี `cancelledAt` และ CANCELLED ต้องมี; index สำหรับรายการของ Participant; แถวจาก Sprint 1 migrate เป็น ACTIVE โดย ID/เวลาเดิมไม่เปลี่ยน |
 
 หนึ่ง Organizer มีหลาย Event; หนึ่ง Event มีหลาย Registration; หนึ่ง Participant มีหลาย Registration ข้าม Event. FK ชี้ User แต่ไม่พิสูจน์ role เอง: ผู้จัดและผู้ลงทะเบียนต้องมาจาก session ที่ผ่านการตรวจใน service ไม่มี route ลบหรือโอนเจ้าของใน Sprint 1. วันเวลาเก็บเป็น timestamp พร้อม timezone และ API ส่ง UTC ISO 8601; UI แสดง `Asia/Bangkok` ให้เห็นชัด
 
 **ที่นั่งสุดท้าย:** ใช้ transaction เดียวที่ `READ COMMITTED` ล็อกแถว Event ด้วย `SELECT … FOR UPDATE` ก่อน แล้วใช้ **คำสั่งแยกหลังได้ lock** เพื่อตรวจซ้ำและนับ Registration; ทุกการสมัครใช้เส้นทางล็อกเดียวกัน นับแล้วจึง insert และตอบ `201` หลัง commit เท่านั้น ใช้ parameterized SQL ใน connection ของ transaction เดียวกัน ดูลำดับและ error precedence ใน F-03. ไม่ใช้ mutex ในหน่วยความจำหรือค่าที่ UI แสดงเป็นตัวรับประกัน. อ้างอิง [PostgreSQL: transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html) และ [row-level locking](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
 
-**การต่อยอด Sprint 2 (PR #54):** [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md) กำหนด migration เพิ่มสถานะและประวัติ cancellation, partial unique index จำกัดหนึ่ง ACTIVE ต่อคู่ และ cutoff `registrationClosesAt ?? startsAt`; สมัคร ยกเลิก และแก้ capacity ต้องใช้ Event row lock ร่วมกัน. หลังมี CANCELLED ใช้ recovery แบบ roll-forward. รายละเอียด migration และ tests ยังต้อง implement และพิสูจน์จริง; ตารางข้างต้นเป็น Sprint 1 baseline ไม่ใช่ schema ที่เปลี่ยนแล้ว. Sprint 3 เช็กชื่ออ้างอิง Registration และสรุปยอดภายใต้ ownership เดิม.
+**Sprint 2 (implemented ตาม [สัญญา F-05/F-06 v1.0](../sprint-2/f05-f06-contract-proposal.md), PR #59–#64):**
+- **Migration** `prisma/migrations/20261129000000_sprint2_f05_foundation` (transaction เดียว): เพิ่ม enum/คอลัมน์และ CHECK, สร้าง partial unique ใหม่ก่อน drop unique เดิม. Prisma schema ไม่ได้ model predicate นี้ (ไม่เปิด preview `partialIndexes`) จึงตรวจด้วย catalog `pg_index` ใน `f05-migration.integration.test.ts` และ S2-T10; reviewer ต้องตรวจว่า migration ถัดไปไม่ลบ index นี้. **Recovery หลังมี CANCELLED เป็น roll-forward เท่านั้น** — ห้ามย้อน image/schema ไป Sprint 1.
+- **Shared Event lock** `server/src/events/lock.ts` (`lockEventForUpdate`, `EVENT_LOCK_TIMEOUT_MS` 5 s, `effectiveRegistrationCutoff`) ใช้ร่วมกันโดยสมัคร (F-03), ยกเลิก (F-05) และ PATCH (F-06). ทุกกฎธุรกิจตรวจ**หลังได้ lock** และอ่าน clock ครั้งเดียวหลัง lock; นับเฉพาะ ACTIVE. ยกเลิกหา Event จาก registration ที่ scope ด้วยเจ้าของก่อน lock แล้วอ่านซ้ำหลัง lock; PATCH ตรวจเจ้าของก่อน lock และตอบ 404 ก่อนดู body.
+- **การแข่งขันที่พิสูจน์แล้วกับ PostgreSQL จริง:** ที่นั่งสุดท้าย (T-09), สมัครชนลด capacity (S2-T09, #63) และยกเลิกชนลด capacity (#64) — ทุกเทสพิสูจน์ว่าทั้งสองคำขอรอ lock เดียวกันก่อนปล่อย และ ACTIVE ≤ capacity หลัง commit. **สมัครชนยกเลิกยัง PLANNED.**
+- **EventSummary** มาจาก helper เดียว `server/src/events/summary.ts` ที่ใช้ทั้ง events และ registrations: เพิ่ม `registrationClosesAt`, `activeCount` (ACTIVE) และ `isOpen` (ตามเวลาเท่านั้น ไม่รวมเต็ม).
+- Sprint 3 เช็กชื่ออ้างอิง Registration ACTIVE และสรุปยอดภายใต้ ownership เดิม (ร่างสัญญา ยังไม่อนุมัติ).
 
 ## 3. UI, การยืนยันตัวตน และสิทธิ์
 
@@ -49,7 +54,8 @@ PostgreSQL: Users, Sessions, Events, Registrations
 |---|---|
 | `/login` | ฟอร์ม email/password; เมื่อสำเร็จนำไปหน้าตามบทบาท; ไม่บอกว่า email มีอยู่หรือไม่จากข้อความรหัสผิด |
 | `/events`, `/my/registrations` | Participant ดูรายการกิจกรรมและกดสมัคร; อ่านรายการของตนผ่าน API ทุกครั้งที่เปิดหน้า |
-| `/organizer/events`, `/organizer/events/new`, `/organizer/events/:eventId/registrations` | Organizer เห็นกิจกรรมตน, เผยแพร่จากฟอร์ม, ดู roster ของกิจกรรมที่เลือก |
+| `/organizer/events`, `/organizer/events/new`, `/organizer/events/:eventId/registrations` | Organizer เห็นกิจกรรมตน, เผยแพร่จากฟอร์ม, ดู roster ของกิจกรรมที่เลือก; **Sprint 2:** การ์ดแสดงสมัครแล้ว/ที่นั่ง, เวลาปิดรับ (ICT) และสถานะ เปิดรับ/เต็ม/ปิดรับ พร้อมฟอร์มปรับ capacity/deadline จนถึง `startsAt` (`EventSettingsForm`) |
+| `/my/registrations` (ปรับใน Sprint 2) | แยก "รายการที่สมัครอยู่" กับ "ประวัติที่ยกเลิก"; ปุ่มยกเลิกเฉพาะ ACTIVE พร้อมยืนยันก่อนส่ง; ผลไม่แน่นอนให้โหลดรายการใหม่ ไม่ส่งซ้ำ |
 
 แยก loading, empty, success และ error; แสดง validation ที่ช่องข้อมูล, ปิดปุ่มระหว่างส่ง, และไม่แสดงว่าสำเร็จจน API ยืนยัน. ถ้า `401` ให้ล้าง UI state และนำไป login; `403` แสดงไม่อนุญาต; `404` แสดงไม่พบโดยไม่เผยเหตุผลเรื่องเจ้าของ. ไม่เก็บรหัสผ่านหรือ session token ใน localStorage
 
@@ -59,6 +65,8 @@ PostgreSQL: Users, Sessions, Events, Registrations
 | Current user / logout | `401` | เฉพาะ session ปัจจุบัน | เฉพาะ session ปัจจุบัน |
 | ดูกิจกรรมที่เผยแพร่ / สมัคร / ดูรายการฉัน | `401` | สมัครด้วยตัวตนตน; อ่านเฉพาะรายการตน | `403` |
 | เผยแพร่ / ดูกิจกรรมผู้จัด / ดู roster | `401` | `403` | สร้างในนามตนและอ่านเฉพาะกิจกรรมตน; roster ข้ามเจ้าของคืน `404` |
+| ยกเลิกรายการ (Sprint 2) | `401` | เฉพาะรายการตน; ของคนอื่น/ไม่พบคืน `404` แบบเดียวกัน (ก่อนตรวจ body) | `403` |
+| ปรับ capacity/deadline (Sprint 2) | `401` | `403` | เฉพาะกิจกรรมตน; ข้ามเจ้าของ/ไม่พบคืน `404` แบบเดียวกัน (ก่อนตรวจ body) |
 
 - Password ใช้ password-hashing library แบบ Argon2id พร้อม salt/พารามิเตอร์ที่บันทึกใน hash; เลือกเวอร์ชันและค่าที่เหมาะกับ runtime ก่อน implementation ห้ามใช้ SHA-256 ตรง ๆ กับ password
 - เมื่อ login สำเร็จ สร้าง token สุ่ม 32 bytes, เก็บ SHA-256 ของ token ใน Session และส่ง token เฉพาะ cookie `sid` (`HttpOnly`, `SameSite=Lax`, `Path=/`, ไม่มี `Domain`, `Secure` บน HTTPS production); ถ้ามี session cookie เดิมที่ยังใช้ได้ให้เพิกถอนเมื่อ login สำเร็จ แล้วออก token ใหม่
@@ -68,6 +76,7 @@ PostgreSQL: Users, Sessions, Events, Registrations
 ## 4. ข้อตกลง API และการเก็บข้อมูลอย่างปลอดภัย
 
 - prefix `/api`; success เป็น `{"data": ...}` ยกเว้น `204` ไม่มี body; error เป็น `{"error":{"code":"...","message":"..."}}` อาจมี `fields` เฉพาะ validation. ใช้ `401` เมื่อไม่มี session, `403` เมื่อผิดบทบาท, `404` เมื่อไม่พบ/ไม่ใช่เจ้าของใน roster, `409` เมื่อผิดกฎการสมัคร; รายละเอียดราย route ใน Feature Contracts. สำหรับ BR-06, `POST /api/events` ที่วันที่ parse ถูกต้องแต่ lead time ต่ำกว่า 24 ชั่วโมงตอบ `400 VALIDATION_ERROR` และ `fields.startsAt` เท่ากับ `Must be at least 24 hours after the current server time.` (แยกจาก format/offset error `Must be a valid ISO 8601 date-time with an explicit offset or Z.`); API เป็นผู้บังคับกฎและต้องไม่มี Event ใหม่
+- **Sprint 2 error codes:** `409 REGISTRATION_CLOSED`, `ALREADY_CANCELLED`, `EVENT_STARTED`, `CAPACITY_BELOW_ACTIVE` ใช้ข้อความตามตารางในสัญญา F-05/F-06 v1.0. lock timeout หรือ DB ล้มชั่วคราวคืน `503 TEMPORARILY_UNAVAILABLE` และ UI ถือว่าผลไม่แน่นอน (โหลดใหม่ ไม่ retry)
 - ตรวจ body/query/UUID ตามสัญญาและไม่ใช้ค่าจาก client เพื่อเลือกเจ้าของ. ใช้ลำดับรายการที่แน่นอนด้วยวันเวลาแล้วตาม ID; UI รับข้อมูลจาก DTO ที่ระบุฟิลด์ ไม่ส่ง DB model ดิบ
 - ไม่ log body ของ auth, cookie, password, connection string หรือ stack trace ใน response. DB/transaction ล้มเหลวให้ข้อความทั่วไปและไม่เดาว่ากิจกรรมเต็ม; หากไม่รู้ผลการสมัคร ให้ผู้ใช้โหลดรายการของตนก่อนตัดสินใจลองใหม่
 
@@ -95,4 +104,5 @@ Cloud Run + Artifact Registry + Cloud SQL for PostgreSQL + Secret Manager เป
 - **เอกสารเข้า repository แล้ว:** v0.2 ถูกรีวิวและ merge เข้า `staging` ผ่าน PR #1 เพื่อเก็บ contract history ก่อน implementation; implementation ยังต้องทำผ่าน Issue/feature branch/PR ตามลำดับ. สำหรับ Lab 5 ใช้ Sprint 1 release ที่ทดสอบและรีวิวแล้วบน `main` พร้อม tag/SHA เท่านั้น
 - **แก้ไขหลัง audit v0.2:** ทำ T-09 ให้พิสูจน์การแย่ง lock แบบกำหนดจังหวะได้, ทำ T-10 ให้มีข้อมูลของผู้ใช้ทั้งสองฝั่งและตรวจ owner scope, ขยาย negative coverage ของ auth/CSRF, ทำ DoD ให้มีคู่มือและหลักฐานที่ทำซ้ำได้, และแยก Lab 5 R/C เป็นเกณฑ์ภายหลังที่ต้องพิสูจน์จริง. การแก้เอกสารนี้ยังไม่ใช่ implementation/test evidence
 - **Change record — Lab 7 CR #49 (28 พ.ย. 2026):** S1-01 BR-06 และ F-02/AC-13/T-05b/T-06b เพิ่มบน accepted baseline `lab5-sec131-punice-final` → `b56826459da848342028a5b93e885f9cceaa3dcd`; pre-change implementation คือ `staging` → `c2d5aea2ad2249064e3f950ea05a4b129687050f`. Review history and docs-first commit sequence are recorded in Feature Contract §8 and PR #50; no migration.
+- **Change record — v0.4 (30 พ.ย. 2026):** ปรับ §2 (ตาราง Event/Registration และส่วน Sprint 2), §3 (หน้าจอและ permission matrix) และ §4 (error codes) ให้ตรงกับ `staging` `14206fb` ที่ implement สัญญา F-05/F-06 v1.0 ผ่าน PR #59–#64. ไม่มีการเปลี่ยนกฎหรือ API จากสัญญา และยังไม่ใช่ release บน `main`. ผลทดสอบดู [Traceability matrix](../sprint-2/traceability-matrix.md)
 - แหล่งข้อกำหนด: Group Work Specification §6, §8; Project Deliverable 1 §§3.3, 3.5–3.6; Lab 5 updated handout §4

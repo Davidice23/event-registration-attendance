@@ -1,6 +1,6 @@
 # S1-01: Define Theme 3 product scope and Sprint 1 baseline
 
-สถานะ ณ 14 พ.ย. 2026: **ทีมยืนยัน Sprint 1 v0.2 ตามคำแจ้งของ Davidice23; เอกสารผ่าน PR #1; implementation F-01–F-04 ผ่าน PR #8–#12 เข้า `staging`; integrated local verification ผ่านบน tree ปัจจุบัน; ขอบเขต D-01–D-06 ไม่เปลี่ยน; ยังไม่มี reviewed release บน `main`**<br>**Amendment ณ 28 พ.ย. 2026:** v0.3 amendment สำหรับ Lab 7 CR #49; ดู change record ใน §7.<br>
+สถานะ ณ 14 พ.ย. 2026: **ทีมยืนยัน Sprint 1 v0.2 ตามคำแจ้งของ Davidice23; เอกสารผ่าน PR #1; implementation F-01–F-04 ผ่าน PR #8–#12 เข้า `staging`; integrated local verification ผ่านบน tree ปัจจุบัน; ขอบเขต D-01–D-06 ไม่เปลี่ยน; ยังไม่มี reviewed release บน `main`**<br>**Amendment ณ 28 พ.ย. 2026:** v0.3 amendment สำหรับ Lab 7 CR #49; ดู change record ใน §7.<br>**Amendment ณ 30 พ.ย. 2026:** v0.4 — Sprint 2 (F-05/F-06) implemented และ merge เข้า `staging` `14206fb`; ยังไม่ release บน `main`. สถานะรายข้อดู [Traceability matrix](../sprint-2/traceability-matrix.md) และ change record ใน §7.<br>
 โครงการ: Event Registration and Attendance System (Theme 3)<br>
 GitHub: [Davidice23/event-registration-attendance](https://github.com/Davidice23/event-registration-attendance)<br>
 กำหนดส่งรอบนี้: 15 พฤศจิกายน 2026 ตามที่ผู้ใช้ยืนยัน (Lab 5 ระบุ 23:59; เวลาของ Deliverable 1 ให้ยึดประกาศเลื่อนจริง)<br>
@@ -34,17 +34,17 @@ Sprint 1 ใช้บัญชีและข้อมูลจำลอง ไ�
 |---|---|---|---|
 | FR-01 | Login, logout และตรวจตัวตนปัจจุบันของบัญชี Participant/Organizer ได้ | F-01 / 1 | API: login ถูก/ผิด, current user, logout แล้ว session เดิมใช้งานไม่ได้ |
 | FR-02 | Organizer เผยแพร่กิจกรรมของตน; Participant ที่ล็อกอินเห็นกิจกรรมที่เผยแพร่ | F-02 / 1 | UI และ API: สร้างแล้วอ่านกลับ; ตรวจ BR-06/AC-13 ทั้ง boundary และ no-write; ผู้ผิดบทบาทเผยแพร่ไม่ได้ |
-| FR-03 | Participant ลงทะเบียนและดูเฉพาะรายการลงทะเบียนของตน | F-03 / 1 | UI และ API/DB: สมัครสำเร็จแล้วอ่านกลับ และลองอ่านรายการของผู้อื่น |
-| FR-04 | Organizer เปิดรายชื่อผู้ลงทะเบียนของกิจกรรมที่ตนเป็นเจ้าของได้ | F-04 / 1 | API/DB: เจ้าของเห็นรายการ; Organizer คนอื่นและ Participant ถูกปฏิเสธ |
+| FR-03 | Participant ลงทะเบียนและดูเฉพาะรายการลงทะเบียนของตน; ตั้งแต่ Sprint 2 รายการมี `status`/`cancelledAt` และ "สมัครแล้ว" ตัดสินจาก ACTIVE เท่านั้น | F-03 / 1, ปรับใน F-05 / 2 | UI และ API/DB: สมัครสำเร็จแล้วอ่านกลับ และลองอ่านรายการของผู้อื่น; S2-T04, S2-T12 |
+| FR-04 | Organizer เปิดรายชื่อผู้ลงทะเบียนของกิจกรรมที่ตนเป็นเจ้าของได้; ตั้งแต่ Sprint 2 แสดงเฉพาะ ACTIVE | F-04 / 1, ปรับใน F-05 / 2 | API/DB: เจ้าของเห็นรายการ; Organizer คนอื่นและ Participant ถูกปฏิเสธ; S2-T01 ตรวจว่า roster ไม่รวม CANCELLED |
 | BR-01 | Capacity เป็นจำนวนเต็มมากกว่า 0; ค่าผิดไม่สร้างกิจกรรม | F-02 / 1 | Unit/API: ศูนย์, ติดลบ, ค่าที่ไม่ใช่จำนวนเต็ม และขอบเขตขั้นต่ำที่ผ่าน |
 | BR-02 | Participant มีรายการที่ active ได้ไม่เกินหนึ่งรายการต่อกิจกรรม; ส่งซ้ำต้องไม่เพิ่มแถวหรือกินที่นั่งซ้ำ | F-03 / 1 | API/DB: สมัครซ้ำแบบต่อเนื่องและพร้อมกัน แล้วตรวจแถวจริง |
 | BR-03 | จำนวนรายการ active ไม่เกิน capacity แม้มีคำขอพร้อมกัน; เมื่อเต็มไม่สร้างรายการ | F-03 / 1 | API/DB: กิจกรรมเต็ม และ Participant คนละบัญชีแข่งที่นั่งสุดท้าย ต้องได้หนึ่งคนและมีหนึ่งแถวใหม่เท่านั้น |
 | BR-04 | ตัวตนและบทบาทมาจาก session ฝั่ง server ไม่รับค่าที่ client อ้างเป็นหลักฐานสิทธิ์; เจ้าของกิจกรรมถูกผูกกับ Organizer ที่เผยแพร่ | F-01/F-02/F-03/F-04 / 1 | API/DB: request ไม่ล็อกอิน, ผิดบทบาท, แอบอ้าง ID หรืออ่านข้อมูลข้ามเจ้าของ ต้องไม่ให้ข้อมูลหรือเขียนแถวที่ไม่ควรได้ |
 | NFR-01 | ข้อมูลของกิจกรรมและการลงทะเบียนไม่หายหลังเริ่มแอปใหม่โดยใช้ฐานข้อมูลเดิม และไม่อาศัย seed สร้างรายการทดแทน | F-02/F-03/F-04 / 1; ตรวจซ้ำหลัง deploy ใน Lab 5 | บันทึก ID ของรายการก่อน restart และอ่าน ID เดิมกลับจาก API/DB; Lab 5 เพิ่มหลักฐานหลัง redeploy |
 | NFR-02 | การตอบ request ที่ไม่ได้รับสิทธิ์ต้องไม่ส่งข้อมูลส่วนตัวหรือรายการลงทะเบียนที่ถูกป้องกันออกมา | F-01/F-02/F-03/F-04 / 1 | ตรวจทั้งผลปฏิเสธและ response body ใน API tests ไม่ใช้การซ่อนปุ่มเป็นหลักฐาน |
-| FR-05 | Participant ยกเลิกการลงทะเบียนของตนได้ตามกติกาที่กำหนด | F-05 / 2 | ตรวจสถานะหลังยกเลิกและจำนวนที่นั่งที่คืน; รายละเอียดกำหนดในสัญญา Sprint 2 |
-| FR-06 | Organizer เจ้าของกิจกรรมกำหนดเวลาปิดรับและปรับจำนวนที่นั่งได้ภายใต้ข้อจำกัด | F-06 / 2 | ตรวจขอบเขตเวลาก่อน/หลังปิด และห้ามลด capacity ต่ำกว่าจำนวน active |
-| BR-05 | Sprint 2: สมัครและยกเลิกได้เมื่อ server now < (`registrationClosesAt` ?? `startsAt`); ยกเลิกคืนที่นั่งและเก็บประวัติ ลงใหม่ได้เมื่อยังเปิดและมีที่นั่ง; ห้ามปรับ capacity ต่ำกว่า ACTIVE | F-05/F-06 / 2 | ข้อกำหนดและ STS ใน [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md); implementation และผลทดสอบยังรอหลักฐาน |
+| FR-05 | Participant ยกเลิกการลงทะเบียน ACTIVE ของตนก่อน cutoff ได้ (`POST /api/my/registrations/:id/cancel`); เปลี่ยนเป็น CANCELLED พร้อม `cancelledAt`, คืนที่นั่ง, เก็บประวัติ และสมัครใหม่ได้เป็น ID ใหม่ | F-05 / 2 | S2-T01–T05, S2-T11; ผลจริงใน [Traceability matrix](../sprint-2/traceability-matrix.md) |
+| FR-06 | Organizer เจ้าของกิจกรรมกำหนด `registrationClosesAt` (ตอนสร้างหรือ `PATCH /api/events/:id`) และปรับ capacity ได้ก่อนกิจกรรมเริ่ม; ห้ามต่ำกว่าจำนวน ACTIVE; PATCH เป็น atomic; การอ่านคืน `registrationClosesAt`/`activeCount`/`isOpen` | F-06 / 2 | S2-T05–T09, S2-T11; ผลจริงใน [Traceability matrix](../sprint-2/traceability-matrix.md) |
+| BR-05 | Sprint 2: สมัครและยกเลิกได้เมื่อ server now < (`registrationClosesAt` ?? `startsAt`); ยกเลิกคืนที่นั่งและเก็บประวัติ ลงใหม่ได้เมื่อยังเปิดและมีที่นั่ง; ห้ามปรับ capacity ต่ำกว่า ACTIVE | F-05/F-06 / 2 | ข้อกำหนดและ STS ใน [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md); implemented ใน PR #59–#64 และผ่าน CI บน `staging` (ดู [matrix](../sprint-2/traceability-matrix.md)); ยังไม่ release บน `main` |
 | BR-06 | Organizer เผยแพร่กิจกรรมได้เมื่อ `startsAt - serverNow >= 24h`; เท่ากับ 24 ชั่วโมงผ่าน, ต่ำกว่า 24 ชั่วโมงรวมถึง 1 ms และเวลาในอดีตไม่ผ่าน. ตรวจหลัง parse รูปแบบวันเวลาที่ถูกต้อง; เวลา server เป็นผู้ตัดสิน, UI แสดง ICT | F-02 / 1 | `T-05b` ตรวจขอบเขต unit; `T-06b` ตรวจ API/DB และ no-write เมื่อปฏิเสธ; trace ไป FR-02, AC-13. ไม่ใช่ deadline ปิดรับสมัครของ F-06 |
 | FR-07 | Organizer เจ้าของกิจกรรมบันทึกและตรวจสถานะเช็กชื่อของผู้ลงทะเบียนได้ | F-07 / 3 | ตรวจการเช็กชื่อผู้มีสิทธิ์, ป้องกันการนับซ้ำ, และทดสอบข้ามเจ้าของ |
 | FR-08 | Organizer ดูสรุปจำนวนลงทะเบียนและเข้าร่วมของกิจกรรมตนเองได้ | F-08 / 3 | เทียบยอดสรุปกับรายการจริงและตรวจสิทธิ์การอ่าน |
@@ -56,8 +56,8 @@ Sprint 1 ใช้บัญชีและข้อมูลจำลอง ไ�
 | Sprint | Feature / ผลลัพธ์และเกณฑ์ออกจาก Sprint | พึ่งพา |
 |---|---|---|
 | 1 — ลงทะเบียนครบวงจร | F-01 Auth & Identity; F-02 Publish & Discover; F-03 Register & My Registrations; F-04 Organizer Roster. ส่งมอบ flow ที่ทำงานตั้งแต่ Organizer login/publish → Participant login/register/อ่านรายการตน → Organizer เจ้าของอ่าน roster; ผ่าน AC/STS และ regression ที่ระบุ, review โดย teammate, รวม release เข้า `main` และบันทึก SHA/tag ที่ตรงกับผลทดสอบจริง | F-02 ต้องมี F-01; F-03 ต้องมี F-01/F-02; F-04 ต้องมี F-02/F-03 |
-| 2 — จัดการการลงทะเบียน | F-05 Cancellation; F-06 Deadlines & Capacity Management. ส่งมอบสถานะ/ประวัติยกเลิก การคืนที่นั่ง และการปิดรับ/ปรับความจุ โดยไม่ทำให้ duplicate, ownership หรือการกัน oversell เดิมเสีย; ตรวจ migration และ regression ก่อน review/release | ฐาน Sprint 1 และสัญญาที่กำหนดเส้นตาย/สถานะ; cancellation, capacity change และ registration ต้องใช้กติกา concurrency ที่สอดคล้องกัน |
-| 3 — บันทึกผลการเข้าร่วม | F-07 Check-in; F-08 Attendance Summary. ส่งมอบการเช็กชื่อโดย Organizer เจ้าของและสรุปที่เทียบกับข้อมูลจริง; ผ่าน authorization, integration และ full regression ก่อน reviewed final release | F-07 ใช้รายชื่อและสถานะการลงทะเบียน; F-08 ใช้ข้อมูล F-07 |
+| 2 — จัดการการลงทะเบียน (**implemented บน `staging` `14206fb`; ยังไม่ release**) | F-05 Cancellation (PR #59, #61); F-06 Deadlines & Capacity Management (PR #60, #62); concurrency S2-T09 (#63) และยกเลิกชนลด capacity (#64). ส่งมอบสถานะ/ประวัติยกเลิก การคืนที่นั่ง และการปิดรับ/ปรับความจุ โดยไม่ทำให้ duplicate, ownership หรือการกัน oversell เดิมเสีย; ตรวจ migration และ regression ก่อน review/release | ฐาน Sprint 1 และสัญญาที่กำหนดเส้นตาย/สถานะ; cancellation, capacity change และ registration ต้องใช้กติกา concurrency ที่สอดคล้องกัน |
+| 3 — บันทึกผลการเข้าร่วม (**PLANNED: มีร่างสัญญา ยังไม่อนุมัติ/ยังไม่ implement**) | F-07 Check-in; F-08 Attendance Summary. ส่งมอบการเช็กชื่อโดย Organizer เจ้าของและสรุปที่เทียบกับข้อมูลจริง; ผ่าน authorization, integration และ full regression ก่อน reviewed final release | F-07 ใช้รายชื่อและสถานะการลงทะเบียน; F-08 ใช้ข้อมูล F-07 |
 
 **จุดตรวจตามปฏิทินรายวิชา (ไม่ใช่การยืนยันวันเริ่ม/จบ Sprint):** Project Deliverable 2 ระบุ 29 พฤศจิกายน 2026 ให้รายงาน Sprint 2 ที่เสร็จและความคืบหน้า Sprint 3; final project ระบุ 13 ธันวาคม 2026. กำหนดส่ง Lab 5 วันที่ 15 พฤศจิกายน 2026 เป็นคนละ deliverable และห้ามอนุมานว่าเป็นวันส่ง Sprint 1/Deliverable 1 ของ Group Project. ทีมต้องยืนยันตาราง Sprint จริงกับอาจารย์/ประกาศรายวิชา ไม่สร้างวันส่งขึ้นเอง
 
@@ -94,6 +94,8 @@ Docker, CI/CD และ deployment เป็นสายงาน **Lab 5** ท�
 **บันทึกการปรับแผน Lab 7 CR #49 (v0.3 amendment, 28 พ.ย. 2026):** เพิ่ม BR-06 สำหรับ FR-02/F-02 โดยไม่เปลี่ยนขอบเขตของ F-06; version references และ review history อยู่ใน [Feature Contracts & STS §8](s1-02-feature-contracts-and-sts.md).
 
 **Change record — Sprint 2 (29 พ.ย. 2026; PR #54):** BR-05 และ cutoff เปลี่ยนจาก Sprint 1 ที่ไม่ได้ตรวจเวลาสมัคร; event เดิมที่ deadline เป็น null ใช้ `startsAt` เป็น cutoff. เพิ่มการเก็บประวัติยกเลิกและนับเฉพาะ ACTIVE ตาม [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md); ติดตาม #55 และ #56. ข้อกำหนดนี้ยังไม่ใช่หลักฐาน implementation, test หรือ release.
+
+**Change record — v0.4 (30 พ.ย. 2026):** ปรับ FR-03/FR-04/FR-05/FR-06/BR-05 และ feature inventory ให้ตรงกับโค้ดที่ merge เข้า `staging` (`0cbfe97` #59, `0567c10` #61, `5f3f92e` #60, `6c0ace9` #63, `e49d97e` #62, `14206fb` #64). ไม่มีการเปลี่ยนกฎธุรกิจจากสัญญา v1.0. ผลทดสอบและช่องว่าง (manual QA, concurrency สมัครชนยกเลิก, release บน `main`) อยู่ใน [Traceability matrix](../sprint-2/traceability-matrix.md).
 
 ## เอกสารอ้างอิง
 
