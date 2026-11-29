@@ -54,6 +54,8 @@
 
 ## 4. F-03 — Register & My Registrations
 
+**Sprint 2 amendment (PR #54; #55/#56):** เมื่อ implement สัญญา [F-05/F-06](../sprint-2/f05-f06-contract-proposal.md) การสมัครตรวจ `now < (registrationClosesAt ?? startsAt)` ภายใต้ Event lock; ตรง cutoff หรือหลังจากนั้นตอบ `409 REGISTRATION_CLOSED` หลังตรวจ duplicate และก่อนตรวจเต็ม. นับเฉพาะ ACTIVE; ข้อความและลำดับ API เต็มอยู่ในสัญญา Sprint 2. ย่อหน้าต่อไปบันทึกพฤติกรรม baseline Sprint 1 เดิม ไม่ใช่หลักฐานว่า amendment ถูก implement แล้ว.
+
 **Trace:** FR-03, BR-02, BR-03, BR-04, NFR-01, NFR-02 | **พึ่งพา:** F-01/F-02 และ Registration migration<br>
 **UI:** Participant กดสมัครจาก `/events`; แสดงสำเร็จหลัง API ตอบและอ่าน `/my/registrations` ใหม่; แยกข้อความสมัครแล้วกับกิจกรรมเต็ม. ถ้าไม่รู้ว่าคำขอก่อนหน้าสำเร็จหรือไม่ ให้โหลดรายการตนก่อนลองใหม่ ไม่ retry POST อัตโนมัติ. ไม่มีการยกเลิกหรือปิดรับตามเวลาใน Sprint 1
 
@@ -72,6 +74,8 @@
 | AC-10 | Anonymous/Organizer สมัครไม่ได้; Participant สวม ID คนอื่นหรือขออ่านรายการของผู้อื่นไม่ได้ และ response ไม่มีข้อมูลของอีกคน |
 
 ## 5. F-04 — Organizer Roster
+
+**Sprint 2 amendment (PR #54):** roster แสดง registration ที่เป็น ACTIVE เท่านั้น; ไม่แสดงประวัติ CANCELLED และคงขอบเขตเจ้าของตาม [สัญญา F-05/F-06](../sprint-2/f05-f06-contract-proposal.md). การทดสอบและ implementation ยังรอหลักฐาน.
 
 **Trace:** FR-04, BR-04, NFR-01, NFR-02 | **พึ่งพา:** F-01/F-02/F-03<br>
 **UI:** จากรายการกิจกรรมตน เปิด roster แล้วแสดงชื่อแสดงผลและเวลาที่สมัคร; แสดงสถานะไม่มีผู้ลงทะเบียนแยกจากไม่พบกิจกรรม. ไม่เพิ่มการเช็กชื่อหรือ export ใน Sprint 1
