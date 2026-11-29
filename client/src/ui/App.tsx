@@ -5,6 +5,7 @@ import { LoginForm } from "./LoginForm";
 import { EventWorkspace } from "./EventWorkspace";
 import { MyRegistrations } from "./MyRegistrations";
 import { OrganizerRoster } from "./OrganizerRoster";
+import { BrandMark } from "./BrandMark";
 
 type ApiStatus = "checking" | "available" | "unavailable";
 const ORGANIZER_ROSTER_PATH = /^\/organizer\/events\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/registrations$/i;
@@ -97,13 +98,13 @@ export function App() {
     <main className="page-shell">
       <header className="topbar">
         <div className="brand-section">
-          <span className="brand-mark" aria-hidden="true">ER</span>
-          <span>Event Registration</span>
+          <BrandMark />
+          <span className="brand-name">Event Registration</span>
         </div>
 
         {currentUser?.role === "ORGANIZER" && (
           <nav className="main-nav" aria-label="Organizer">
-            <a href="/organizer/events" aria-current={pathname === "/organizer/events" || ORGANIZER_ROSTER_PATH.test(pathname) ? "page" : undefined} onClick={(event) => { event.preventDefault(); navigate("/organizer/events"); }}>กิจกรรมของฉัน</a>
+            <a href="/organizer/events" aria-current={pathname === "/organizer/events" || ORGANIZER_ROSTER_PATH.test(pathname) ? "page" : undefined} onClick={(event) => { event.preventDefault(); navigate("/organizer/events"); }}><span lang="th">กิจกรรมของฉัน</span></a>
           </nav>
         )}
 
@@ -116,7 +117,7 @@ export function App() {
                 aria-current={pathname === path ? "page" : undefined}
                 onClick={(event) => { event.preventDefault(); navigate(path); }}
               >
-                {label}
+                <span lang="th">{label}</span>
               </a>
             ))}
           </nav>

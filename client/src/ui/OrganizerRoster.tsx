@@ -31,8 +31,8 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <section className="dashboard-card" aria-labelledby="organizer-roster-heading">
-      <p className="eyebrow">Organizer Workspace</p>
+    <section className="dashboard-card" lang="th" aria-labelledby="organizer-roster-heading">
+      <p className="eyebrow" lang="en">Organizer Workspace</p>
       <h1 id="organizer-roster-heading">รายชื่อผู้ลงทะเบียน</h1>
       <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดงและเวลาที่สมัครของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">

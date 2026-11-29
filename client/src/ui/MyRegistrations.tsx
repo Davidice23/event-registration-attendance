@@ -22,8 +22,8 @@ export function MyRegistrations() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <section className="dashboard-card" aria-labelledby="my-registrations-heading">
-      <p className="eyebrow">Participant Workspace</p>
+    <section className="dashboard-card" lang="th" aria-labelledby="my-registrations-heading">
+      <p className="eyebrow" lang="en">Participant Workspace</p>
       <h1 id="my-registrations-heading">กิจกรรมที่ฉันสมัคร</h1>
       {error && (
         <div className="registration-check" role="alert">
