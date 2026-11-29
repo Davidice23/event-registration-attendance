@@ -216,7 +216,7 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(2);
       const roster = await readRoster();
       expect(roster.status).toBe(200);
-      expect(await roster.json()).toEqual({ data: [{ registrationId: next.id, participantDisplayName: "Participant A", registeredAt: next.registeredAt }] });
+      expect(await roster.json()).toEqual({ data: [{ registrationId: next.id, participantDisplayName: "Participant A", registeredAt: next.registeredAt, checkedInAt: null }] });
     } finally {
       await restarted.close();
     }
@@ -720,7 +720,7 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       expect(events.data.map((e: { id: string }) => e.id)).toContain(event.id);
       const roster = await fetch(`${restarted.origin}/api/organizer/events/${event.id}/registrations`, { headers: { Cookie: cookieOrganizer } });
       expect(roster.status).toBe(200);
-      expect(await roster.json()).toEqual({ data: [{ registrationId: before.id, participantDisplayName: "Participant A", registeredAt: before.registeredAt }] });
+      expect(await roster.json()).toEqual({ data: [{ registrationId: before.id, participantDisplayName: "Participant A", registeredAt: before.registeredAt, checkedInAt: null }] });
     } finally {
       await restarted.close();
     }

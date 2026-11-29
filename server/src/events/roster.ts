@@ -5,6 +5,8 @@ export interface OrganizerRosterEntry {
   registrationId: string;
   participantDisplayName: string;
   registeredAt: string;
+  /** F-07: ISO-8601 UTC time of check-in, or null when not checked in. */
+  checkedInAt: string | null;
 }
 
 /**
@@ -29,6 +31,7 @@ export async function listOrganizerRoster(
     select: {
       id: true,
       registeredAt: true,
+      checkedInAt: true,
       participant: { select: { displayName: true } },
     },
   });
@@ -37,5 +40,6 @@ export async function listOrganizerRoster(
     registrationId: registration.id,
     participantDisplayName: registration.participant.displayName,
     registeredAt: registration.registeredAt.toISOString(),
+    checkedInAt: registration.checkedInAt?.toISOString() ?? null,
   }));
 }
