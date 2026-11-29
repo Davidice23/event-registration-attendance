@@ -1,17 +1,17 @@
 # Requirements → Feature → Test → Result Traceability Matrix
 
-**Version:** v1.1 — 30 พ.ย. 2026 · ทีม TH-040 Pun&Ice (v1.0 วัดที่ `staging` `14206fb` ผ่าน PR #65 — ดูประวัติใน git)<br>
-**Baseline ที่วัด:** `staging` @ `b698c80` (merge PR #74)<br>
-**หลักฐานการรัน:** CI `test-and-docker` [run 46303942738](https://github.com/Davidice23/event-registration-attendance/actions/runs/46303942738) รันบน merge ref ของ PR #74 กับ `staging` `fcaf35c` จึงได้ tree เดียวกับ `b698c80` (PR #74 แก้เฉพาะเอกสาร). ผล: safety 7, client unit 64/64, server unit 79/79, PostgreSQL integration 69/69, Playwright E2E 23/23, build และ Docker build pass. **Test cases: failed 0, skipped 0** (safety 7 pass / 0 skipped / 0 todo; Vitest และ Playwright ไม่มี skipped). ระดับ workflow มี **1 step ที่ skipped** คือ `Note when no Dockerfile exists yet` ซึ่งรันเฉพาะเมื่อไม่มี Dockerfile — ข้ามตามเงื่อนไขเพราะ repo มี Dockerfile และ step `Verify production Docker image builds` ผ่าน; ไม่ใช่ test case ที่ถูกข้าม<br>
-**Release:** ยัง**ไม่มี** release บน `main` สำหรับ Sprint 2–3 (`main` = Lab 7 `fb8fea2`, revision `00008-4vs`). ทุกแถวด้านล่างจึงเป็น "tested on staging" ไม่ใช่ "accepted/released"
+**Version:** v1.4 — 30 พ.ย. 2026 · ทีม TH-040 Pun&Ice; candidate evidence update (v1.1 = staging baseline, see history below)<br>
+**Baseline ที่ประเมิน:** RC2 `release/sprint3-rc2`, application source `84bf41238d34d71e99621371ec8a662077bf8a0f`; รวม #80 (QA-1). ตาราง PASS ของ automated tests ข้างล่างเป็นหลักฐานเดิมจาก RC1 หรือ PR รายฟีเจอร์จนกว่าจะได้ผล CI ของ release PR นี้; ห้ามนับเป็น QA/acceptance ของ RC2.<br>
+**หลักฐานการรัน:** RC1 (#79) ผ่าน CI [#46317842207](https://github.com/Davidice23/event-registration-attendance/actions/runs/46317842207) บน docs head `e24be66`. PR #80 ผ่าน CI [#46319414712](https://github.com/Davidice23/event-registration-attendance/actions/runs/46319414712) บน head `db49993` ก่อน merge; ทั้งสองเป็นหลักฐานประวัติ ไม่ใช่ CI ของ RC2 หรือ deployed/GCP verification. CI ของ release PR RC2 และ QA retest ยังต้องยืนยัน.<br>
+**Release:** ยังไม่มี release/deploy ของ Sprint 2–3 จาก RC2 บน `main`; ต้องผ่าน CI, manual retest, final traceability และ approval ก่อนขอ Davidice23 ยืนยันแยกก่อน merge.
 
-**ความหมายของคอลัมน์ผล:** **PASS** = มีเทสที่ระบุและผ่านใน run ข้างต้น · **PARTIAL** = ผ่านเฉพาะส่วนที่ระบุ ส่วนที่เหลือเขียนไว้ใน Gap · **PLANNED** = ยังไม่มีเทสหรือยังไม่ได้รัน · **NOT IMPLEMENTED** = ยังไม่มีโค้ด. **Manual QA ทุกข้อยังไม่ได้ทำ** จึงไม่มีแถวใดที่อ้างว่า manual ผ่าน
+**ความหมายของคอลัมน์ผล:** **PASS** = automated test ที่ระบุผ่านใน candidate CI ข้างต้น · **PARTIAL** = ส่วน automated ผ่าน แต่ยังมี gap ตามคอลัมน์ Gap · **PLANNED** = ยังไม่มีผล · **NOT IMPLEMENTED** = ยังไม่มีโค้ด. **Manual QA ทุกข้อยังไม่ได้ทำ** จึงไม่มีแถวใดที่อ้างว่า manual ผ่าน.
 
-แหล่งข้อกำหนด: [S1-01 v0.5](../sprint-1/s1-01-product-scope-and-baseline.md) §3, [Sprint 1 Feature Contracts & STS](../sprint-1/s1-02-feature-contracts-and-sts.md), [สัญญา F-05/F-06 v1.0](f05-f06-contract-proposal.md) §4–§5, [สัญญา F-07/F-08 v1.0](../sprint-3/f07-f08-contract.md) §6, [System-Level SDS v0.5](../sprint-1/s1-02-system-level-sds.md), [แผน Sprint 3 v2.3](../sprint-3/plan.md)
+แหล่งข้อกำหนด: [S1-01 v0.5](../sprint-1/s1-01-product-scope-and-baseline.md) §3, [Sprint 1 Feature Contracts & STS](../sprint-1/s1-02-feature-contracts-and-sts.md), [สัญญา F-05/F-06 v1.0](f05-f06-contract-proposal.md) §4–§5, [สัญญา F-07/F-08 v1.0](../sprint-3/f07-f08-contract.md) §6, [System-Level SDS v0.5](../sprint-1/s1-02-system-level-sds.md), [แผน Sprint 3 v2.9](../sprint-3/plan.md)
 
 ## 1. Requirement-level matrix
 
-| Requirement | Feature / Sprint | AC | STS (planned) | Actual test (file → test) | Result @ `b698c80` | Gap |
+| Requirement | Feature / Sprint | AC | STS (planned) | Actual test (file → test) | Result from earlier verification (RC2 rerun pending) | Gap |
 |---|---|---|---|---|---|---|
 | FR-01 Login/logout/current user | F-01 / 1 | AC-01, AC-02, AC-03 | T-01, T-02, T-03, T-13 | `server/src/auth.integration.test.ts` (login Organizer/Participant, `/me`, replace session, identical 401, expired session, logout + replay, Origin/media type); `e2e/registration.spec.ts` T-13 | PASS | — |
 | FR-02 Publish & discover | F-02 / 1 | AC-04, AC-05, AC-06, AC-13 | T-04, T-05, T-05b, T-06, T-06b | `server/src/events.integration.test.ts` T-04, T-05, T-06, T-06b; `server/src/events/service.test.ts` T-05b; `e2e/registration.spec.ts` AC-13 | PASS | — |
@@ -28,7 +28,7 @@
 | BR-05 Cutoff `registrationClosesAt ?? startsAt`; cancel/re-register; capacity ≥ ACTIVE | F-05/F-06 / 2 | S2-AC01–S2-AC04 | S2-T05, S2-T06, S2-T07 | `registrations.integration.test.ts` S2-T05 (fallback/explicit × register/cancel, ±1 ms); `deadline-capacity.test.ts`; `events-f06.integration.test.ts` | PASS | — |
 | BR-06 Publish ≥ 24 h ahead | F-02 / Lab 7 | AC-13, S2-AC07 | T-05b, T-06b, S2-T12 | `events/service.test.ts` T-05b; `events.integration.test.ts` T-06b; `deadline-capacity.test.ts` S2-AC07; `e2e/registration.spec.ts` AC-13 | PASS | — |
 | BR-07 Check-in only ACTIVE, at/after `startsAt`, idempotent, no undo; CANCELLED never checked in | F-07 / 3 | S3-AC01, S3-AC02, S3-AC03 | S3-T01, S3-T03, S3-T05, S3-T07, S3-T08, S3-T12 | `check-in-f07.integration.test.ts` S3-T01 (startsAt − 1 ms → 409, startsAt → 200), S3-T03, S3-T05, S3-T07, S3-T08 ×2 (both lock orders + no checked-in CANCELLED); `f07-migration.integration.test.ts` S3-T12 (CHECK rejects CANCELLED + checkedInAt) | PASS | — |
-| NFR-01 Persistence across restart; migration keeps data | F-02–F-07 | AC-07, S2-AC06, S3-AC01, S3-AC05 | T-12, S2-T10, S3-T02, S3-T12 | `registrations.integration.test.ts` T-12, S2-T01/T02/T04 (restart read-back); `f05-migration.integration.test.ts`; `f07-migration.integration.test.ts`; `check-in-f07.integration.test.ts` S3-T02; `e2e/check-in.spec.ts` (reload) | PARTIAL | persistence **after a GCP deploy of Sprint 2–3 not run** (no candidate) |
+| NFR-01 Persistence across restart; migration keeps data | F-02–F-07 | AC-07, S2-AC06, S3-AC01, S3-AC05 | T-12, S2-T10, S3-T02, S3-T12 | `registrations.integration.test.ts` T-12, S2-T01/T02/T04 (restart read-back); `f05-migration.integration.test.ts`; `f07-migration.integration.test.ts`; `check-in-f07.integration.test.ts` S3-T02; `e2e/check-in.spec.ts` (reload) | PARTIAL | persistence **after a GCP deploy of Sprint 2–3 not run** (candidate not deployed) |
 | NFR-02 No data leak on unauthorized requests | F-01–F-08 | AC-12, S2-AC05, S3-AC03, S3-AC04 | T-02, T-11, S2-T03, S2-T08, S3-T04, S3-T05, S3-T10 | `auth.integration.test.ts` (anonymous GET without leaking state); `events.integration.test.ts` T-11 AC-12; cancellation no-leak (`toEqual` on body); `events-f06.integration.test.ts` S2-T08; `check-in-f07.integration.test.ts` S3-T04/T05 (other owner = missing, `no-store`); `attendance-summary-f08.integration.test.ts` S3-T10 (`no-store` on every response) | PASS | — |
 
 ## 2. Sprint 2 acceptance criteria
@@ -68,7 +68,7 @@
 | S3-AC02 repeat/concurrent check-in keeps one time | FR-07, BR-07 | S3-T03, S3-T07 | #69, #70 | PASS | — |
 | S3-AC03 auth/role/owner/registration mismatch, CANCELLED, bad body rejected without leak or write | FR-07, BR-04, NFR-02 | S3-T04, S3-T05, S3-T08 | #69, #70 | PASS | — |
 | S3-AC04 summary counts ACTIVE only, matches data, zero for empty, no leak | FR-08, NFR-02 | S3-T09, S3-T10, S3-T11 | #71 `50797b9` | PASS — S3-T11 invariant `active = checkedIn + notCheckedIn` holds by construction (single-statement snapshot); the test checks bounds and final DB match | screen-reader QA of the summary |
-| S3-AC05 migration keeps data/constraints; Sprint 1–2 no regression | FR-07, FR-08, BR-02–BR-06 | S3-T12, S3-T13 | #69 (migration) | PARTIAL — S3-T12 PASS; full suite PASS on staging (run 46303942738) | **S3-T13 on a release candidate not run** |
+| S3-AC05 migration keeps data/constraints; Sprint 1–2 no regression | FR-07, FR-08, BR-02–BR-06 | S3-T12, S3-T13 | #69 (migration) | PARTIAL — S3-T12 PASS in earlier verification; S3-T13 pending for RC2 | **No post-deploy GCP regression/persistence result yet** |
 
 ## 5. Sprint 3 STS → actual test
 
@@ -86,7 +86,7 @@
 | S3-T10 | API/DB | S3-T10 (401/403/400/400/404, other owner = missing, `no-store` everywhere) | PASS |
 | S3-T11 | PostgreSQL concurrency | S3-T11 (24 reads during 8 check-ins; bounds + final DB match) | PASS |
 | S3-T12 | migration | `f07-migration.integration.test.ts` S3-T12 | PASS |
-| S3-T13 | regression on candidate | full suite passes on `staging` (run 46303942738); **not yet run on a release candidate / deployed revision** | PLANNED |
+| S3-T13 | regression on RC2 | RC1 CI #46317842207 and #80 CI #46319414712 are historical evidence; run fresh CI on the RC2 release PR merge ref | PENDING for RC2; no deployed result |
 
 ## 6. TDD and review chain (selected)
 
@@ -107,11 +107,11 @@
 
 ## 7. Open gaps (must be closed or reported before the final release)
 
-1. **Manual QA** — F-05 keyboard/mobile; F-06, F-07 and F-08 screen reader: **not run** (plan v2.3 row 7). Not claimed as passed.
-2. **S3-T13 on a release candidate** — full suite passes on `staging`, but no run on a release candidate or deployed revision yet (plan row 6).
-3. **Release** — no reviewed release PR, tag, deploy or post-deploy check for Sprint 2–3 on `main`; NFR-01 after deploy not shown (plan row 9; Davidice23 confirms before merging `main`).
+1. **Manual QA** — RC1 local isolated QA found QA-1 (focus lost after cancel/register/check-in). Client fix #80 is in RC2; keyboard/mobile and actual screen-reader results on RC2 are pending, including QA-4/QA-7. QA-2/3/5/6 deferred; see [QA handoff ใน #80](https://github.com/Davidice23/event-registration-attendance/pull/80#issuecomment-7264004179).
+2. **Deployed verification** — no RC2 GCP/deployed regression or post-deploy persistence result.
+3. **Release** — RC2 is not approved/merged/deployed; no release tag or post-deploy check. Davidice23 must confirm before merging `main`.
 4. **Review evidence** — #60, #64, #69 and #73 were approved without a written review body.
-5. **Combined CI on `b698c80` itself** — covered by the PR #74 merge-ref run (same tree); no separate run on the merge commit.
+5. **Candidate CI limitation** — record the RC2 CI run, tested PR head and synthetic merge ref once verified; a PR run does not prove deployed behavior.
 
 ## 8. Version history
 
@@ -119,3 +119,7 @@
 |---|---|---|---|
 | v1.0 | 30 พ.ย. 2026 | `14206fb` (PR #65) | First matrix for Sprint 1–2 |
 | v1.1 | 30 พ.ย. 2026 | `b698c80` | Adds FR-07, FR-08, BR-07 and Sprint 3 AC/STS tables; FR-03, BR-03, S2-AC02 and S2-T09 move to PASS after #73; S3-T13 and manual QA kept PLANNED/not run; review chain extended with AI-assisted disclosure |
+| v1.2 | 30 พ.ย. 2026 | `8b0acdf` + docs-only head `3f1ee23` | Records candidate PR #79 CI run 46314967448, marks automated S3-T13 candidate regression PASS, updates evidence baseline and release gaps; manual QA and GCP/deployed verification remain explicitly pending |
+
+| v1.3 | 30 พ.ย. 2026 | application `8b0acdf`, CI-tested docs head `850812d` | Aligns primary S3-T13 evidence with plan to run 46315982956; clarifies synthetic merge ref and pending deployed/manual QA. Fresh CI on this docs revision is required. |
+| v1.4 | 30 พ.ย. 2026 | RC2 `84bf41238d34d71e99621371ec8a662077bf8a0f` | Carries forward RC1 evidence as history; records QA-1 fix #80 and separates pending RC2 CI, manual retest and deployed verification. |
