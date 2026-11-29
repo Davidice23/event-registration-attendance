@@ -259,6 +259,35 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     expect(await ids(await myRegistrations(app, cookieA))).toEqual([newer.id, older.id]);
   });
 
+  it("S2-T12: orders ACTIVE before newer CANCELLED records and breaks timestamp ties by id DESC", async () => {
+    const activeEvent = await createEvent(5, "Active registration");
+    const cancelledEvent = await createEvent(5, "Cancelled history");
+    const activeTime = new Date("2026-11-01T00:00:00.000Z");
+    const cancelledTime = new Date("2026-11-02T00:00:00.000Z");
+    const lowActiveId = "10000000-0000-4000-8000-000000000001";
+    const highActiveId = "20000000-0000-4000-8000-000000000002";
+    const lowCancelledId = "30000000-0000-4000-8000-000000000003";
+    const highCancelledId = "40000000-0000-4000-8000-000000000004";
+
+    // ACTIVE rows must belong to different events; history can share an event.
+    const secondActiveEvent = await createEvent(5, "Second active registration");
+    await prisma.registration.create({ data: { id: lowActiveId, eventId: activeEvent.id, participantId: participantA, registeredAt: activeTime } });
+    await prisma.registration.create({ data: { id: highActiveId, eventId: secondActiveEvent.id, participantId: participantA, registeredAt: activeTime } });
+    for (const id of [lowCancelledId, highCancelledId]) {
+      await prisma.registration.create({ data: { id, eventId: cancelledEvent.id, participantId: participantA, registeredAt: cancelledTime, status: "CANCELLED", cancelledAt: cancelledTime } });
+    }
+
+    const response = await myRegistrations(app, cookieA);
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.map((row: { id: string; status: string }) => ({ id: row.id, status: row.status }))).toEqual([
+      { id: highActiveId, status: "ACTIVE" },
+      { id: lowActiveId, status: "ACTIVE" },
+      { id: highCancelledId, status: "CANCELLED" },
+      { id: lowCancelledId, status: "CANCELLED" },
+    ]);
+  });
+
   it("S2-T10: the partial unique index allows history rows but rejects a second ACTIVE row", async () => {
     const event = await createEvent(5, "Partial unique");
     const first = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });

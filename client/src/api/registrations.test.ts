@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthApiError } from "./auth";
-import { classifyRegisterError, registerForEvent, UnknownOutcomeError } from "./registrations";
+import { classifyRegisterError, hasActiveRegistration, registerForEvent, UnknownOutcomeError, type MyRegistration } from "./registrations";
 
 const EVENT_ID = "0b8f6c2e-1d3a-4e5f-9a7b-2c4d6e8f0a1b";
 
@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("registerForEvent", () => {
   it("sends one POST with an empty JSON body and returns the registration", async () => {
-    const registration = { id: "r1", registeredAt: "2026-11-14T01:00:00.000Z", event: { id: EVENT_ID } };
+    const registration = { id: "r1", registeredAt: "2026-11-14T01:00:00.000Z", status: "ACTIVE", cancelledAt: null, event: { id: EVENT_ID } };
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(201, { data: registration }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -44,6 +44,17 @@ describe("registerForEvent", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(registerForEvent(EVENT_ID)).rejects.toBeInstanceOf(UnknownOutcomeError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("active registration state", () => {
+  const cancelled = { id: "r1", status: "CANCELLED", event: { id: EVENT_ID } } as MyRegistration;
+  const active = { id: "r2", status: "ACTIVE", event: { id: EVENT_ID } } as MyRegistration;
+
+  it("does not treat cancelled history as a current registration, including after an unknown POST outcome", () => {
+    expect(hasActiveRegistration([cancelled], EVENT_ID)).toBe(false);
+    expect(hasActiveRegistration([cancelled, active], EVENT_ID)).toBe(true);
+    expect(hasActiveRegistration([active], "another-event")).toBe(false);
   });
 });
 
