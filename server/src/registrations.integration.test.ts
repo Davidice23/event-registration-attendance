@@ -570,6 +570,100 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     }
   }, 20_000);
 
+  it("S2-AC01 / S2-AC04 concurrency: cancellation and capacity reduction contend on the Event lock; ACTIVE never exceeds capacity", async () => {
+    // Capacity 2 with A and B ACTIVE. A cancels while the owner reduces capacity to 1 at the same time.
+    // Cancellation is valid in either order. The reduction succeeds only if the cancellation committed first.
+    const event = await createEvent(2, "Cancel vs reduce");
+    const target = await prisma.registration.create({ data: { eventId: event.id, participantId: participantA } });
+    await prisma.registration.create({ data: { eventId: event.id, participantId: participantB } });
+
+    const tag = `cancelcap-${process.pid}-${Date.now()}`;
+    const appCancel = await startApp(`${tag}-cancel`);
+    const appPatch = await startApp(`${tag}-patch`);
+    const controller = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-controller` });
+    const observer = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-observer` });
+    let controllerOpen = false;
+
+    try {
+      await Promise.all([controller.connect(), observer.connect()]);
+      const controllerPid: number = (await controller.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+      await controller.query("BEGIN");
+      controllerOpen = true;
+      expect((await controller.query(`SELECT 1 FROM "events" WHERE "id" = $1 FOR UPDATE`, [event.id])).rowCount).toBe(1);
+
+      const pendingCancel = cancel(appCancel, target.id, cookieA);
+      const pendingPatch = fetch(`${appPatch.origin}/api/events/${event.id}`, {
+        method: "PATCH",
+        headers: { Origin: appOrigin, "Content-Type": "application/json", Cookie: cookieOrganizer },
+        body: JSON.stringify({ capacity: 1 }),
+      });
+
+      // Both requests must be waiting on the controller's Event lock: directly, or queued behind each other.
+      type Waiter = { pid: number; application_name: string; query: string; wait_event_type: string | null; blockers: number[] };
+      let waiters: Waiter[] = [];
+      const reachesController = (start: Waiter) => {
+        const byPid = new Map(waiters.map(w => [w.pid, w]));
+        const seen = new Set<number>();
+        const queue = [...start.blockers];
+        while (queue.length) {
+          const pid = queue.shift()!;
+          if (pid === controllerPid) return true;
+          if (seen.has(pid) || !byPid.has(pid)) continue;
+          seen.add(pid);
+          queue.push(...byPid.get(pid)!.blockers);
+        }
+        return false;
+      };
+      const blockedOnEvent = () => waiters.length === 2
+        && new Set(waiters.map(w => w.application_name)).size === 2
+        && waiters.every(w => w.wait_event_type === "Lock" && /FROM "events"[\s\S]*FOR UPDATE/.test(w.query) && reachesController(w));
+      const deadline = Date.now() + 4_000; // below the service's 5s lock_timeout
+      while (Date.now() < deadline) {
+        waiters = (await observer.query<Waiter>(
+          `SELECT pid, application_name, query, wait_event_type, pg_blocking_pids(pid) AS blockers
+             FROM pg_stat_activity WHERE application_name IN ($1, $2) AND state = 'active'`,
+          [`${tag}-cancel`, `${tag}-patch`],
+        )).rows;
+        if (blockedOnEvent()) break;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(blockedOnEvent(), `Lock contention not proven. Observed: ${JSON.stringify(waiters)}`).toBe(true);
+      for (const name of [`${tag}-cancel`, `${tag}-patch`]) {
+        const waiter = waiters.find(w => w.application_name === name);
+        expect(waiter && reachesController(waiter), `${name} is not blocked by the controller's Event lock`).toBe(true);
+      }
+
+      await controller.query("ROLLBACK");
+      controllerOpen = false;
+      const [cancelResponse, patchResponse] = await Promise.all([pendingCancel, pendingPatch]);
+      const cancelBody = await cancelResponse.json();
+      const patchBody = await patchResponse.json();
+
+      // The cancellation never depends on capacity, so it succeeds in either order.
+      expect(cancelResponse.status).toBe(200);
+      expect(cancelBody.data).toMatchObject({ id: target.id, status: "CANCELLED" });
+
+      const saved = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      const active = await prisma.registration.count({ where: { eventId: event.id, status: "ACTIVE" } });
+      expect(active).toBe(1);
+      expect(active).toBeLessThanOrEqual(saved.capacity);
+
+      if (patchResponse.status === 200) {
+        // Cancellation won the lock: the reduction saw one ACTIVE row and was allowed.
+        expect(patchBody.data).toMatchObject({ capacity: 1, activeCount: 1 });
+        expect(saved.capacity).toBe(1);
+      } else {
+        // Reduction won the lock: it saw two ACTIVE rows and was refused without writing.
+        expect(patchResponse.status).toBe(409);
+        expect(patchBody).toEqual({ error: { code: "CAPACITY_BELOW_ACTIVE", message: "Capacity cannot be lower than the number of active registrations." } });
+        expect(saved.capacity).toBe(2);
+      }
+    } finally {
+      if (controllerOpen) await controller.query("ROLLBACK").catch(() => undefined);
+      await Promise.allSettled([controller.end(), observer.end(), appCancel.close(), appPatch.close()]);
+    }
+  }, 20_000);
+
   it("T-10 / AC-10: denies anonymous/organizer/spoofing and keeps each participant's rows owner-scoped", async () => {
     const [eventA, eventB, target] = [await createEvent(5, "A's event"), await createEvent(5, "B's event"), await createEvent(5, "Target")];
     const regA = (await (await register(app, eventA.id, cookieA)).json()).data;
