@@ -27,8 +27,8 @@
 | BR-06 Publish ≥ 24 h ahead | F-02 / Lab 7 | AC-13, S2-AC07 | T-05b, T-06b, S2-T12 | `events/service.test.ts` T-05b; `events.integration.test.ts` T-06b; `deadline-capacity.test.ts` S2-AC07; `e2e/registration.spec.ts` AC-13 | PASS | — |
 | NFR-01 Persistence across restart; migration keeps data | F-02–F-05 | AC-07, S2-AC06 | T-12, S2-T10 | `registrations.integration.test.ts` T-12, S2-T01/T02/T04 (restart read-back); `f05-migration.integration.test.ts` | PARTIAL | persistence **after a GCP deploy of Sprint 2 not run** (no candidate) |
 | NFR-02 No data leak on unauthorized requests | F-01–F-06 | AC-12, S2-AC05 | T-02, T-11, S2-T03, S2-T08 | `auth.integration.test.ts` (anonymous GET without leaking state); `events.integration.test.ts` T-11 AC-12; cancellation no-leak (`toEqual` on body); `events-f06.integration.test.ts` S2-T08 (other owner body = missing body) | PASS | — |
-| FR-07 Check-in | F-07 / 3 | S3-AC01–03 (draft) | S3-T01–T08 (draft) | — | NOT IMPLEMENTED | contract **draft, not approved** |
-| FR-08 Attendance summary | F-08 / 3 | S3-AC04 (draft) | S3-T09–T11 (draft) | — | NOT IMPLEMENTED | contract **draft, not approved** |
+| FR-07 Check-in | F-07 / 3 | S3-AC01–03 | S3-T01–T08 | — | NOT IMPLEMENTED | [contract v1.0](../sprint-3/f07-f08-contract.md) agreed 30 Nov; no code/tests yet |
+| FR-08 Attendance summary | F-08 / 3 | S3-AC04 | S3-T09–T11 | — | NOT IMPLEMENTED | [contract v1.0](../sprint-3/f07-f08-contract.md) agreed 30 Nov; no code/tests yet |
 
 ## 2. Sprint 2 acceptance criteria
 
@@ -74,6 +74,6 @@
 
 1. **Concurrency: registration vs cancellation** — PLANNED, owner Davidice23.
 2. **Manual QA** — F-05 keyboard/mobile and F-06 screen reader: not run.
-3. **Sprint 3 (FR-07, FR-08)** — contract draft only; no implementation or tests.
+3. **Sprint 3 (FR-07, FR-08)** — [contract v1.0](../sprint-3/f07-f08-contract.md) agreed 30 Nov 2026; no implementation or tests yet. Plan: [Sprint 3 plan](../sprint-3/plan.md).
 4. **Release** — no reviewed release PR, tag, deploy or post-deploy check for Sprint 2 on `main`; NFR-01 after deploy not shown.
 5. **Combined CI on `14206fb` itself** — covered by the PR #64 merge-ref run (same tree); no separate run on the merge commit.
