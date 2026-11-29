@@ -17,7 +17,7 @@ describe("F-04 organizer roster service", () => {
     ]);
     expect(findFirst).toHaveBeenCalledWith({ where: { id: eventId, organizerId }, select: { id: true } });
     expect(findMany).toHaveBeenCalledWith({
-      where: { eventId },
+      where: { eventId, status: "ACTIVE" },
       orderBy: [{ registeredAt: "asc" }, { id: "asc" }],
       select: { id: true, registeredAt: true, participant: { select: { displayName: true } } },
     });
