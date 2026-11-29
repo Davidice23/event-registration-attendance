@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { updateEventSettings, type EventSettingsInput, type EventSummary } from "../api/events";
+import { SettingsOutcomeUnknownError, updateEventSettings, type EventSettingsInput, type EventSummary } from "../api/events";
 import { AuthApiError } from "../api/auth";
 
 /** Converts a stored ISO instant to a Bangkok (UTC+7) value for <input type="datetime-local">. */
@@ -26,7 +26,13 @@ const MESSAGES: Record<string, string> = {
   TEMPORARILY_UNAVAILABLE: "ระบบไม่ว่างชั่วคราว โหลดรายการใหม่ก่อนลองอีกครั้ง",
 };
 
+/** True when the PATCH may have committed: the caller must reload the list and must not retry. */
+export function isUncertainSettingsOutcome(cause: unknown): boolean {
+  return cause instanceof SettingsOutcomeUnknownError || !(cause instanceof AuthApiError);
+}
+
 export function describeSettingsError(cause: unknown): string {
+  if (isUncertainSettingsOutcome(cause)) return "ไม่แน่ใจว่าบันทึกสำเร็จหรือไม่ กำลังโหลดรายการใหม่เพื่อตรวจสอบ";
   if (cause instanceof AuthApiError) {
     if (cause.code === "VALIDATION_ERROR" && cause.fields) {
       if (cause.fields.registrationClosesAt) return "เวลาปิดรับต้องอยู่หลังเวลาปัจจุบันและไม่เกินเวลาเริ่มกิจกรรม";
@@ -35,7 +41,7 @@ export function describeSettingsError(cause: unknown): string {
     }
     return MESSAGES[cause.code] ?? "บันทึกไม่สำเร็จ โหลดรายการใหม่แล้วลองอีกครั้ง";
   }
-  return "ไม่แน่ใจว่าบันทึกสำเร็จหรือไม่ โหลดรายการใหม่เพื่อตรวจสอบ";
+  return "ไม่แน่ใจว่าบันทึกสำเร็จหรือไม่ กำลังโหลดรายการใหม่เพื่อตรวจสอบ";
 }
 
 interface Props { event: EventSummary; onSaved: (event: EventSummary) => void; onUncertain: () => void; }
@@ -58,7 +64,7 @@ export function EventSettingsForm({ event, onSaved, onUncertain }: Props) {
       onSaved(saved);
     } catch (cause) {
       setMessage({ ok: false, text: describeSettingsError(cause) });
-      if (!(cause instanceof AuthApiError)) onUncertain();
+      if (isUncertainSettingsOutcome(cause)) onUncertain();
     } finally {
       setBusy(false);
     }

@@ -59,11 +59,46 @@ export function getOrganizerEvents(): Promise<EventSummary[]> {
   return request<EventSummary[]>("/api/organizer/events");
 }
 
-/** F-06: owner-only update of capacity and/or registration deadline. Errors keep the server code and fields. */
-export function updateEventSettings(eventId: string, input: EventSettingsInput): Promise<EventSummary> {
-  return request<EventSummary>(`/api/events/${encodeURIComponent(eventId)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+/** The PATCH may or may not have committed (network failure, 5xx or unreadable success); reload, never retry. */
+export class SettingsOutcomeUnknownError extends Error {
+  constructor() {
+    super("The outcome of the settings update is unknown.");
+    this.name = "SettingsOutcomeUnknownError";
+  }
+}
+
+/**
+ * F-06: owner-only update of capacity and/or registration deadline. Sends exactly one PATCH.
+ * 4xx rejections become AuthApiError with the server code and fields; anything uncertain becomes
+ * SettingsOutcomeUnknownError so the caller reloads instead of retrying.
+ */
+export async function updateEventSettings(eventId: string, input: EventSettingsInput): Promise<EventSummary> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/events/${encodeURIComponent(eventId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new SettingsOutcomeUnknownError();
+  }
+  if (response.status >= 500) throw new SettingsOutcomeUnknownError();
+  if (!response.ok) {
+    let code = "UNKNOWN_ERROR";
+    let message = "The request could not be completed.";
+    let fields: Record<string, string> | undefined;
+    try {
+      const payload = (await response.json()) as ApiErrorPayload;
+      if (payload.error) ({ code, message, fields } = payload.error);
+    } catch { /* Keep the safe fallback. */ }
+    throw new AuthApiError(message, code, fields);
+  }
+  try {
+    const payload = (await response.json()) as { data?: EventSummary };
+    if (!payload.data || payload.data.id !== eventId) throw new Error("unexpected body");
+    return payload.data;
+  } catch {
+    throw new SettingsOutcomeUnknownError();
+  }
 }
