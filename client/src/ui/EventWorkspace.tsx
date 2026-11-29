@@ -160,8 +160,8 @@ export function EventWorkspace({ user, onViewRoster }: Props) {
   }
 
   return (
-    <section className="dashboard-card" aria-labelledby="events-heading">
-      <p className="eyebrow">{organizer ? "Organizer Workspace" : "Participant Workspace"}</p>
+    <section className="dashboard-card" lang="th" aria-labelledby="events-heading">
+      <p className="eyebrow" lang="en">{organizer ? "Organizer Workspace" : "Participant Workspace"}</p>
       <h1 id="events-heading">{organizer ? "จัดการกิจกรรมของฉัน" : "กิจกรรมที่เปิดเผยแพร่"}</h1>
       {organizer && <form className="event-form" onSubmit={handlePublish}>
         <h2>เผยแพร่กิจกรรม</h2>

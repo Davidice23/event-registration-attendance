@@ -4,7 +4,7 @@
 
 ## Direction
 
-A calm, modern campus-events interface: keep the familiar deep-green identity, warm neutral canvas, and clear Thai-first content. The initial mark is a small “people connected around an event” symbol, intended to suggest participation rather than a specific event type. It is a candidate direction, not a final trademark/logo approval.
+A calm, modern campus-events interface: keep the familiar deep-green identity and warm neutral canvas. The current UI is primarily English, with selected Thai navigation labels; keep the document language accurate until full UI localization is planned. The initial mark is a small “people connected around an event” symbol, intended to suggest participation rather than a specific event type. It is a candidate direction, not a final trademark/logo approval.
 
 ## UI tokens
 

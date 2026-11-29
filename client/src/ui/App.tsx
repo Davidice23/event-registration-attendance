@@ -104,7 +104,7 @@ export function App() {
 
         {currentUser?.role === "ORGANIZER" && (
           <nav className="main-nav" aria-label="Organizer">
-            <a href="/organizer/events" aria-current={pathname === "/organizer/events" || ORGANIZER_ROSTER_PATH.test(pathname) ? "page" : undefined} onClick={(event) => { event.preventDefault(); navigate("/organizer/events"); }}>กิจกรรมของฉัน</a>
+            <a href="/organizer/events" aria-current={pathname === "/organizer/events" || ORGANIZER_ROSTER_PATH.test(pathname) ? "page" : undefined} onClick={(event) => { event.preventDefault(); navigate("/organizer/events"); }}><span lang="th">กิจกรรมของฉัน</span></a>
           </nav>
         )}
 
@@ -117,7 +117,7 @@ export function App() {
                 aria-current={pathname === path ? "page" : undefined}
                 onClick={(event) => { event.preventDefault(); navigate(path); }}
               >
-                {label}
+                <span lang="th">{label}</span>
               </a>
             ))}
           </nav>

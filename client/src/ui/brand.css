@@ -54,11 +54,13 @@ body {
   flex: 0 0 auto;
   width: 2.65rem;
   height: 2.65rem;
+  border: 0;
   border-radius: 0.9rem;
   box-shadow: 0 0.35rem 0.8rem rgb(13 95 71 / 18%);
 }
 
 .brand-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -228,7 +230,7 @@ body {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) max-content;
     gap: 0.45rem 1rem;
