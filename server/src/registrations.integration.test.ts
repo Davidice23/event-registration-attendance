@@ -244,6 +244,59 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
     }
   }, 20_000);
 
+  it("CX-01 / BR-03 / AC-09: two participants racing for the last seat get exactly one 201 and one EVENT_FULL, never an extra row", async () => {
+    // Lab 6 controlled exercise (TA): capacity 2 with one existing registration → one seat left.
+    // The controller holds a SHARE lock on "registrations": reads still run, but every INSERT waits.
+    // That freezes both requests after their seat check and before their insert, so the race is
+    // deterministic and the test does not depend on how registerForEvent serialises requests.
+    const event = await createEvent(2, "Last seat race");
+    const seeded = await prisma.registration.create({ data: { eventId: event.id, participantId: participantC } });
+
+    const tag = `cx01-${process.pid}-${Date.now()}`;
+    const appA = await startApp(`${tag}-A`);
+    const appB = await startApp(`${tag}-B`);
+    const controller = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-controller` });
+    const observer = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: `${tag}-observer` });
+    let controllerOpen = false;
+
+    try {
+      await Promise.all([controller.connect(), observer.connect()]);
+      await controller.query("BEGIN");
+      controllerOpen = true;
+      await controller.query(`LOCK TABLE "registrations" IN SHARE MODE`);
+
+      const pendingA = register(appA, event.id, cookieA);
+      const pendingB = register(appB, event.id, cookieB);
+
+      // Wait until both request backends are blocked on a lock (insert or event row), below the 5s lock_timeout.
+      let waiting = 0;
+      const deadline = Date.now() + 4_000;
+      while (waiting < 2 && Date.now() < deadline) {
+        waiting = (await observer.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE application_name IN ($1, $2) AND state = 'active' AND wait_event_type = 'Lock'`,
+          [`${tag}-A`, `${tag}-B`],
+        )).rowCount ?? 0;
+        if (waiting < 2) await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(waiting, "both registration requests should be blocked before the lock is released").toBe(2);
+
+      await controller.query("ROLLBACK");
+      controllerOpen = false;
+      const responses = await Promise.all([pendingA, pendingB]);
+      const outcomes = await Promise.all(responses.map(async r => ({ status: r.status, body: await r.json() })));
+
+      expect(outcomes.map(o => o.status).sort()).toEqual([201, 409]);
+      expect(outcomes.find(o => o.status === 409)!.body).toEqual({ error: { code: "EVENT_FULL", message: "This event is full." } });
+      const rows = await prisma.registration.findMany({ where: { eventId: event.id } });
+      expect(rows).toHaveLength(event.capacity);
+      expect(rows.map(r => r.id)).toContain(seeded.id);
+    } finally {
+      if (controllerOpen) await controller.query("ROLLBACK").catch(() => undefined);
+      await Promise.allSettled([controller.end(), observer.end(), appA.close(), appB.close()]);
+    }
+  }, 20_000);
+
   it("T-10 / AC-10: denies anonymous/organizer/spoofing and keeps each participant's rows owner-scoped", async () => {
     const [eventA, eventB, target] = [await createEvent(5, "A's event"), await createEvent(5, "B's event"), await createEvent(5, "Target")];
     const regA = (await (await register(app, eventA.id, cookieA)).json()).data;
