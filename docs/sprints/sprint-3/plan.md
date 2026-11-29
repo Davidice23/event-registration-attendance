@@ -1,8 +1,8 @@
 # แผนงานที่เหลือถึง Final (13 ธ.ค. 2026)
 
-**เวอร์ชันปัจจุบัน:** v2.4 (30 พ.ย. 2026). ตั้งแต่ v2.4 จะเก็บ snapshot ของตารางแผนก่อนหน้าเฉพาะรอบที่เปลี่ยนเจ้าของ และบันทึกทุกการเปลี่ยนใน change log; ห้ามลบประวัติเดิม<br>
+**เวอร์ชันปัจจุบัน:** v2.5 (30 พ.ย. 2026). ตั้งแต่ v2.4 จะเก็บ snapshot ของตารางแผนก่อนหน้าเฉพาะรอบที่เปลี่ยนเจ้าของ และบันทึกทุกการเปลี่ยนใน change log; ห้ามลบประวัติเดิม<br>
 **กำหนดของรายวิชาที่เลื่อนไม่ได้:** Final project 13 ธ.ค. 2026 ช่วงสอบคือ 1–11 ธ.ค. 2026<br>
-**บทบาท:** ผู้เขียนกับผู้รีวิวของแต่ละ PR ต้องเป็นคนละคน (ห้าม self-approve) ตามคอลัมน์ "เจ้าของ" และ "ผู้รีวิว" ด้านล่าง. ตั้งแต่ v2 งานส่วนใหญ่เป็นของ Khawpun124 โดยมี Davidice23 รีวิว; ใน v2.2 F-08 เป็นของ Davidice23 โดยมี Khawpun124 รีวิว. ใน v2.4 แถว 6–8 เป็นของ Davidice23 โดย Khawpun124 รีวิว. **Davidice23 ต้องยืนยันก่อน merge เข้า `main`** เพราะ push `main` deploy อัตโนมัติ<br>
+**บทบาท:** ผู้เขียนกับผู้รีวิวของแต่ละ PR ต้องเป็นคนละคน (ห้าม self-approve) ตามคอลัมน์ "เจ้าของ" และ "ผู้รีวิว" ด้านล่าง. ตั้งแต่ v2 งานส่วนใหญ่เป็นของ Khawpun124 โดยมี Davidice23 รีวิว; ใน v2.2 F-08 เป็นของ Davidice23 โดยมี Khawpun124 รีวิว. ใน v2.4 แถว 6–8 เป็นของ Davidice23 โดย Khawpun124 รีวิว; ใน v2.5 แถว 9a เป็นของ Davidice23 โดย Khawpun124 รีวิว (แถว 9b คง Khawpun เตรียมและ Davidice23 ยืนยันก่อน merge). **Davidice23 ต้องยืนยันก่อน merge เข้า `main`** เพราะ push `main` deploy อัตโนมัติ<br>
 **วันที่:** วันที่ merge ใช้เวลาไทย (ICT); SHA คือ merge commit บน `staging`
 
 ## แผนเดิม (v2.3; เก็บไว้เป็นประวัติ)
@@ -20,7 +20,7 @@
 | 9 | Release candidate → `main` → deploy → tag → post-deploy check | Khawpun124 เตรียม | **Davidice23 ยืนยัน** | 1–8 | 11 ธ.ค. | PLANNED |
 | 10 | PDF Final | Khawpun124 | Davidice23 | 9 | 12 ธ.ค. | PLANNED |
 
-## แผนปัจจุบัน (v2.4)
+## แผนเดิม (v2.4; เก็บไว้เป็นประวัติ)
 
 **Candidate:** SHA ของ `staging` ที่ freeze เป็น head ของ release PR `staging → main`; บันทึก SHA และห้ามเปลี่ยน candidate ระหว่าง S3-T13/manual QA. ถ้ามี commit ใหม่หลัง freeze ให้ถือเป็น candidate ใหม่และรัน S3-T13 ซ้ำ. เปิด PR/รันทดสอบได้โดยยังไม่ merge หรือ deploy; merge เข้า `main` ต้องรอแถว 6–8 และ Davidice23 ยืนยัน
 
@@ -38,6 +38,22 @@
 | 9b | Merge `main` → deploy → tag → post-deploy check | Khawpun124 เตรียม | **Davidice23 ยืนยันก่อน merge** | 6–8, 9a และการยืนยันจาก Davidice23 | 11 ธ.ค. | PLANNED — ห้าม merge/deploy ก่อนทุก gate ผ่านและ Davidice23 ยืนยัน |
 | 10 | PDF Final | Khawpun124 | Davidice23 | 9b | 12 ธ.ค. | PLANNED |
 
+## แผนปัจจุบัน (v2.5)
+
+| # | งาน | เจ้าของ | ผู้รีวิว | ขึ้นกับ | เป้าหมาย | สถานะ / หลักฐาน |
+|---|---|---|---|---|---|---|
+| 1 | ล็อก [contract F-07/F-08 v1.0](f07-f08-contract.md) และเปิด Issue F-07/F-08 | Khawpun124 | Davidice23 | — | 1 ธ.ค. | **DONE** 30 พ.ย. — PR #68 → `723707e`; Issue #66, #67 |
+| 2 | F-07 server (#66): migration `checkedInAt` + check-in API + roster field (RED → GREEN); STS S3-T01–T05, S3-T12 | Khawpun124 | Davidice23 | 1 | 4 ธ.ค. | **DONE** 30 พ.ย. — PR #69 → `0417d2e` (RED `5535fa7` → GREEN `4316d5f`) |
+| 3 | F-07 UI + concurrency (#66): ปุ่ม/สถานะเช็กชื่อใน roster + E2E (S3-T06); เช็กชื่อซ้ำพร้อมกัน (S3-T07) และเช็กชื่อชนยกเลิก (S3-T08) | Khawpun124 | Davidice23 | 2 | 5 ธ.ค. | **DONE** 30 พ.ย. — PR #70 → `e0886f5`; Issue #66 ปิดแล้ว |
+| 4 | Concurrency สมัครชนยกเลิก (ค้างจาก Sprint 2, #55) | Khawpun124 | Davidice23 | — | 6 ธ.ค. | **DONE** 30 พ.ย. — PR #73 → `fcaf35c` (test `e6425ac`; CI 46303134187, integration 69/69). Manual QA ของ F-05 ยังค้างในแถว 7 |
+| 5 | F-08 server + UI summary (#67): S3-T09 (ว่าง/ACTIVE/CANCELLED/เช็กชื่อ), S3-T10 (สิทธิ์, no-leak, `no-store`), S3-T11 (อ่านระหว่างเช็กชื่อ) | **Davidice23** | **Khawpun124** | 2 | 7 ธ.ค. | **DONE** 30 พ.ย. — PR #71 → `50797b9` (RED `17106dc` → GREEN `8429295`, `f06bf30` → fixes `d41487c`); Issue #67 ปิดแล้ว |
+| 6 | Regression ทั้งชุด (S3-T13) บน candidate SHA ที่ freeze ในแถว 9a | **Davidice23** | **Khawpun124** | 2–5, 9a | 9 ธ.ค. | PLANNED — run 46303942738 เป็นผลบน staging ก่อน freeze ไม่ใช่ผล candidate; รัน CI ของ release PR หรือ workflow บน SHA เดียวกัน แล้วบันทึกผล/SHA |
+| 7 | Manual QA: F-05 keyboard/mobile, F-06 + F-07 + F-08 screen reader บน build จาก candidate SHA | **Davidice23** | **Khawpun124** | 3, 5, 9a | 9 ธ.ค. | PLANNED — ยังไม่มีผล manual; บันทึก environment, SHA, ขั้นตอน, ผลจริง และหลักฐาน |
+| 8 | อัปเดต SRS/SDS/traceability สำหรับ Sprint 3 หลัง regression และ manual QA | **Davidice23** | **Khawpun124** | 2–7, 9a | 10 ธ.ค. | IN PROGRESS — PR #75 (`3c6f923`) เป็น interim; Khawpun124 เขียนและ Davidice23 อนุมัติ. เติมผลแถว 6–7 โดยไม่อ้าง PASS ล่วงหน้า |
+| 9a | เตรียม candidate: freeze SHA ของ `staging` และเปิด release PR `staging → main` โดยยังไม่ merge | **Davidice23** | **Khawpun124** | 1–5 | 8 ธ.ค. | PLANNED — บันทึก SHA/PR; หลัง freeze ห้ามเปลี่ยน SHA จนทดสอบเสร็จ; ยังไม่มีการ merge/deploy |
+| 9b | Merge `main` → deploy → tag → post-deploy check | Khawpun124 เตรียม | **Davidice23 ยืนยันก่อน merge** | 6–8, 9a และการยืนยันจาก Davidice23 | 11 ธ.ค. | PLANNED — ห้าม merge/deploy ก่อนทุก gate ผ่านและ Davidice23 ยืนยัน |
+| 10 | PDF Final | Khawpun124 | Davidice23 | 9b | 12 ธ.ค. | PLANNED |
+
 ## Change log
 
 | วันที่ | เวอร์ชัน | การเปลี่ยน | เหตุผล | ผู้ตกลง |
@@ -49,3 +65,4 @@
 | 30 พ.ย. 2026 | v2.2 | (ก) **เปลี่ยนผู้รับผิดชอบ F-08 (แถว 5):** เจ้าของจาก Khawpun124 เป็น Davidice23 และผู้รีวิวจาก Davidice23 เป็น Khawpun124 — Davidice23 เขียน PR #71, Khawpun124 รีวิว (Request changes → Approve) และ merge. (ข) **อัปเดตสถานะ:** แถว 1, 2, 3, 5 เป็น DONE พร้อม PR และ merge SHA — เสร็จก่อนเป้าหมาย (1–7 ธ.ค.) ทั้งหมด. (ค) แถว 7 เพิ่ม F-08 ใน manual QA เพราะมี UI ใหม่. (ง) ปรับย่อหน้า "บทบาท" ให้ตรงกับการแบ่งงานจริง. แถวอื่นไม่เปลี่ยน | ทีมตกลงให้ Davidice23 ทำ F-08 และ Khawpun124 รีวิว; F-07/F-08 merge เข้า `staging` แล้วแต่แผนบน `staging` ยังแสดงว่ายังไม่เริ่ม | Davidice23 (ขอให้อัปเดต 30 พ.ย.), Khawpun124 |
 | 30 พ.ย. 2026 | v2.3 | แถว 4 (concurrency สมัครชนยกเลิก, #55) เป็น **DONE** — PR #73 (เขียนโดย Khawpun124, รีวิวและ merge โดย Davidice23) → `fcaf35c`, CI 46303134187; เสร็จก่อนเป้าหมาย 6 ธ.ค. ครบทั้งสามคู่ concurrency ของ Sprint 2 (#63, #64, #73). **ไม่เปลี่ยนแถว 7:** manual QA (F-05 keyboard/mobile, F-06/F-07/F-08 screen reader) ยังไม่ได้ทำและไม่อ้างว่าผ่าน. ยังไม่ merge เข้า `main` หรือ deploy. แถวอื่นไม่เปลี่ยน | PR #73 merge เข้า `staging` แล้ว | Davidice23 (ขอให้อัปเดต 30 พ.ย.), Khawpun124 |
 | 30 พ.ย. 2026 | v2.4 | (1) โอนแถว 6–8 เป็น Davidice23 โดย Khawpun124 รีวิว; (2) กำหนด candidate เป็น SHA `staging` ที่ freeze ใน head ของ release PR; แยกแถว 9a เตรียม candidate (ก่อนทดสอบ) กับ 9b merge/deploy (หลังแถว 6–8 และยืนยันจาก Davidice23); (3) แถว 8 ขึ้นกับแถว 6–7; (4) บันทึกที่มาของ interim docs: PR #75 Khawpun124 เขียน, Davidice23 อนุมัติ → `3c6f923`; Davidice23 รับช่วง final refresh; (5) เพิ่ม Khawpun124 เป็นผู้รีวิว/ผู้ขอแก้ PR #76 และจำกัด snapshot เดิมไว้เฉพาะรอบเปลี่ยนเจ้าของ | แก้ตาม review PR #76 และการยืนยันรับงานของ Davidice23 | Davidice23; Khawpun124 (review PR #76) |
+| 30 พ.ย. 2026 | v2.5 | โอนเจ้าของแถว 9a (freeze candidate SHA และเปิด release PR โดยยังไม่ merge) จาก Khawpun124 เป็น Davidice23; Khawpun124 เป็นผู้รีวิว. คงแถว 9b และ gate ยืนยันก่อน merge/deploy ไว้ตามเดิม | Davidice23 ขอรับช่วงเตรียม candidate เอง | Davidice23 (ยืนยันในแชต); Khawpun124 (รอรีวิว PR #77) |
