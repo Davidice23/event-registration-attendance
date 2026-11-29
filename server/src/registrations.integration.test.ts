@@ -234,7 +234,11 @@ describe("Sprint 1 F-03 — Register & My Registrations (PostgreSQL)", () => {
       registeredAt: expect.stringMatching(/Z$/),
       status: "ACTIVE",
       cancelledAt: null,
-      event: { id: event.id, title: "Workshop", description: "Intro", startsAt: "2026-12-01T02:00:00.000Z", location: "Hall A", capacity: 5 },
+      // Revised for F-06 (contract v1.0): EventSummary also carries the deadline, ACTIVE count and time-based isOpen.
+      event: {
+        id: event.id, title: "Workshop", description: "Intro", startsAt: "2026-12-01T02:00:00.000Z", location: "Hall A", capacity: 5,
+        registrationClosesAt: null, activeCount: 1, isOpen: true,
+      },
     });
 
     const readBack = await myRegistrations(app, cookieA);
