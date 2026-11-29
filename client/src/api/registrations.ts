@@ -67,6 +67,32 @@ export async function getMyRegistrations(): Promise<MyRegistration[]> {
   return payload.data;
 }
 
+/** Sends one cancellation only; uncertain answers must be reconciled with a fresh GET. */
+export async function cancelRegistration(registrationId: string): Promise<MyRegistration> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/my/registrations/${encodeURIComponent(registrationId)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+  } catch {
+    throw new UnknownOutcomeError();
+  }
+  if (response.status >= 500) throw new UnknownOutcomeError();
+  if (!response.ok) throw await readError(response);
+  try {
+    const payload = await response.json() as { data?: MyRegistration };
+    const data = payload.data;
+    if (!data || data.id !== registrationId || data.status !== "CANCELLED" || typeof data.cancelledAt !== "string") {
+      throw new UnknownOutcomeError();
+    }
+    return data;
+  } catch {
+    throw new UnknownOutcomeError();
+  }
+}
+
 export type RegisterOutcome =
   | { kind: "registered" }
   | { kind: "already-registered" }
