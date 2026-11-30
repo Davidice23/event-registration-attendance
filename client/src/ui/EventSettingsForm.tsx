@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFocusAfterAction } from "./focus";
 import { SettingsOutcomeUnknownError, updateEventSettings, type EventSettingsInput, type EventSummary } from "../api/events";
 import { AuthApiError } from "../api/auth";
 
@@ -51,6 +52,11 @@ export function EventSettingsForm({ event, onSaved, onUncertain }: Props) {
   const [deadline, setDeadline] = useState(toBangkokLocalInput(event.registrationClosesAt));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messageRef = useRef<HTMLParagraphElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  // QA-8: the save button is disabled while saving, which drops keyboard focus to <body>.
+  // Move it to the outcome only when it was lost; focus the user moved elsewhere is left alone.
+  const requestFocus = useFocusAfterAction(() => [messageRef.current, saveRef.current]);
 
   // Keep the inputs in step with the server value after a save or a reload, without remounting
   // the form (a remount would drop the "saved" confirmation before the user can read it).
@@ -74,6 +80,7 @@ export function EventSettingsForm({ event, onSaved, onUncertain }: Props) {
       if (isUncertainSettingsOutcome(cause)) onUncertain();
     } finally {
       setBusy(false);
+      requestFocus();
     }
   }
 
@@ -81,8 +88,8 @@ export function EventSettingsForm({ event, onSaved, onUncertain }: Props) {
     <form className="event-settings" onSubmit={submit} aria-label={`ตั้งค่าการรับสมัคร ${event.title}`}>
       <label>จำนวนที่นั่ง<input type="number" min={1} max={2147483647} step={1} required value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
       <label>ปิดรับสมัคร (เวลาไทย ICT; เว้นว่าง = ปิดเมื่อกิจกรรมเริ่ม)<input type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
-      <button className="btn-secondary" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกการตั้งค่า"}</button>
-      {message && <p role={message.ok ? "status" : "alert"}>{message.text}</p>}
+      <button ref={saveRef} className="btn-secondary" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกการตั้งค่า"}</button>
+      {message && <p role={message.ok ? "status" : "alert"} ref={messageRef} tabIndex={-1}>{message.text}</p>}
     </form>
   );
 }

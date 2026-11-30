@@ -11,6 +11,7 @@ export const TEST_PASSWORD = randomBytes(18).toString("base64url");
 
 export const USERS = {
   organizerA: { email: "organizer-a@example.test", displayName: "Organizer A", role: "ORGANIZER" },
+  organizerB: { email: "organizer-b@example.test", displayName: "Organizer B", role: "ORGANIZER" },
   participantA: { email: "participant-a@example.test", displayName: "Participant A", role: "PARTICIPANT" },
   participantB: { email: "participant-b@example.test", displayName: "Participant B", role: "PARTICIPANT" },
 } as const;
