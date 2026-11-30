@@ -8,7 +8,7 @@ CPE334 Group Project — Theme 3: Event Registration and Attendance System.
 |---|---|
 | Features | F-01 auth/session, F-02 publish/discover, F-03 register and My Registrations, F-04 owner roster (Sprint 1); F-05 cancellation, F-06 deadline and capacity management (Sprint 2); F-07 check-in, F-08 attendance summary (Sprint 3) |
 | Application release | `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, 30 Nov 2026), tag `d2-sec131-punice-final` |
-| Final release | a docs-only release after `384dc08` with unchanged application code; its SHA, tag and Cloud Run revision are recorded after deployment |
+| Final release | docs-only release `main` `99e892d94fdf7fefad332dc269cca9773b704d38` (PR #87, 30 Nov 2026), deploy run [46448030466](https://github.com/Davidice23/event-registration-attendance/actions/runs/46448030466), Cloud Run revision `sbdec8d5b-00010-69s`. Application code is identical to `384dc08`, which stays the frozen application source and D2 baseline. The final tag name is still to be confirmed |
 | Deployment | <https://sbdec8d5b-670075229477.asia-southeast1.run.app> (Cloud Run `sbdec8d5b`, `asia-southeast1`); `GET /api/health` returns the deployed commit SHA |
 | Requirements and results | [SRS / feature inventory](docs/sprints/sprint-1/s1-01-product-scope-and-baseline.md), [System-Level SDS](docs/sprints/sprint-1/s1-02-system-level-sds.md), [Traceability matrix v2.0](docs/sprints/sprint-2/traceability-matrix.md) |
 | Deployment procedure | [deployment.md](docs/labs/lab-05/deployment.md): push or merge to `main` runs `.github/workflows/deploy.yml` (test gate → Artifact Registry → migration job → Cloud Run → smoke test) |
