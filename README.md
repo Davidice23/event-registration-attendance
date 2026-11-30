@@ -1,6 +1,23 @@
 # Event Registration and Attendance
 
-CPE334 Group Project — Theme 3: Event Registration and Attendance System. Sprint 1 implements authenticated Organizer and Participant workflows for publishing/discovering events, registering with duplicate/capacity protection, viewing personal registrations, and reading an owner-scoped Organizer roster. The Sprint 1 implementation was released to `main` in reviewed PR #14; Lab 5 deployment and CI/CD changes are developed on `staging` and promoted through separate reviewed release PRs.
+CPE334 Group Project — Theme 3: Event Registration and Attendance System.
+
+## Final release status
+
+| Item | Value |
+|---|---|
+| Features | F-01 auth/session, F-02 publish/discover, F-03 register and My Registrations, F-04 owner roster (Sprint 1); F-05 cancellation, F-06 deadline and capacity management (Sprint 2); F-07 check-in, F-08 attendance summary (Sprint 3) |
+| Application release | `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, 30 Nov 2026), tag `d2-sec131-punice-final` |
+| Final release | a docs-only release after `384dc08` with unchanged application code; its SHA, tag and Cloud Run revision are recorded after deployment |
+| Deployment | <https://sbdec8d5b-670075229477.asia-southeast1.run.app> (Cloud Run `sbdec8d5b`, `asia-southeast1`); `GET /api/health` returns the deployed commit SHA |
+| Requirements and results | [SRS / feature inventory](docs/sprints/sprint-1/s1-01-product-scope-and-baseline.md), [System-Level SDS](docs/sprints/sprint-1/s1-02-system-level-sds.md), [Traceability matrix v2.0](docs/sprints/sprint-2/traceability-matrix.md) |
+| Deployment procedure | [deployment.md](docs/labs/lab-05/deployment.md): push or merge to `main` runs `.github/workflows/deploy.yml` (test gate → Artifact Registry → migration job → Cloud Run → smoke test) |
+
+Docker: `docker compose up --build` starts PostgreSQL, runs migrations and starts the app (see deployment.md §4). Demo accounts are synthetic `example.test` users; passwords come from `DEMO_SEED_PASSWORD` locally or the course secret store and are never committed.
+
+## Sprint 1 overview (history)
+
+Sprint 1 implements authenticated Organizer and Participant workflows for publishing/discovering events, registering with duplicate/capacity protection, viewing personal registrations, and reading an owner-scoped Organizer roster. The Sprint 1 implementation was released to `main` in reviewed PR #14; Lab 5 deployment and CI/CD changes are developed on `staging` and promoted through separate reviewed release PRs.
 
 ## Prerequisites
 
@@ -61,9 +78,9 @@ The runner applies migrations to `event_registration_test`, then Playwright star
 - `npm run db:reset:test` is the only reset command. It requires `ALLOW_TEST_DB_RESET=1` and revalidates the loopback host, exact test database name, configured test port, and distinction from `DATABASE_URL` before invoking Prisma reset. There is no development/production reset script.
 - `npm run db:seed` creates four synthetic `example.test` users in the local development database only. It requires `ALLOW_DEMO_SEED=1`, a local-only `DATABASE_URL` targeting `event_registration_dev`, and a non-empty `DEMO_SEED_PASSWORD` of at least 12 characters. The password is hashed with Argon2id and is never printed. Re-running does not overwrite existing credentials. This command is not part of app startup or tests.
 
-No command in this scaffold configures GCP, billing, IAM, production secrets, or a production database. Do not point any scaffold command at production.
+No local command configures GCP, billing, IAM, production secrets, or a production database. Do not point any local command at production. Deployment happens only through the reviewed `main` release workflow described in [deployment.md](docs/labs/lab-05/deployment.md).
 
-## Current scope
+## Sprint 1 scope (history)
 
 Included: React/Vite client, Express/TypeScript API, Prisma/PostgreSQL schema and versioned migrations, isolated local/test database configuration, guarded local seed/reset commands, and reproducible workspace scripts. Implemented Sprint 1 features are F-01 authentication, F-02 publish/discover events, F-03 registration/My Registrations, and F-04 owner-scoped Organizer roster (PRs #8–#12 into `staging`). Release PR #14 is merged to `main`; Issues #2–#6 were closed by that merge.
 

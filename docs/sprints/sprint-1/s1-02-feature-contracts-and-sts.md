@@ -1,5 +1,6 @@
 # S1-02 — Sprint 1 Feature Contracts & Software Test Specification
 
+**สถานะ Final (v1.0, 30 พ.ย. 2026):** สัญญา F-01–F-04 ฉบับ final รวม Sprint 2 amendment (PR #54) และ Lab 7 CR #49 (BR-06); released ใน release `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, merge 30 พ.ย. 2026; tag `d2-sec131-punice-final`; GCP revision `sbdec8d5b-00009-2h2`). ผล AC/STS ดู [Traceability matrix v2.0](../sprint-2/traceability-matrix.md). บรรทัดสถานะด้านล่างเป็นประวัติ<br>
 **สถานะ ณ 14 พ.ย. 2026:** v0.2 — ทีมยืนยันตามคำแจ้งของ Davidice23; เอกสารผ่าน PR #1; F-01–F-04 implement และ merge เข้า `staging` ผ่าน PR #8–#12; integrated local verification ล่าสุดผ่านบน tree ของ `staging`. ยังไม่มี reviewed release บน `main` หรือผล CI สำหรับ SHA ที่ทดสอบ; ดูรายละเอียดใน §7 และ [Sprint 1 index](README.md)<br>**Amendment ณ 28 พ.ย. 2026:** v0.3 amendment สำหรับ Lab 7 CR #49; ดู change record ใน §8.<br>
 **ใช้คู่กับ:** [S1-01 baseline](s1-01-product-scope-and-baseline.md) และ [System-Level SDS](s1-02-system-level-sds.md)<br>
 **ขอบเขต:** เอกสารนี้เป็นสัญญาและ expected behavior สำหรับ implementation; ใช้ test IDs เดิมเทียบกับ test files/results จริงด้านล่างและใน PR ที่เกี่ยวข้อง
@@ -157,7 +158,7 @@ These are local command results, not GitHub Actions results. GitHub reported no 
 
 **บันทึกการยืนยัน:** Davidice23 แจ้งว่าทั้งคู่ยืนยัน Sprint 1 v0.2 แล้ว ดูที่ [บันทึกการยืนยันใน System-Level SDS §6](s1-02-system-level-sds.md); ไม่ใช่ PR review หรือผลทดสอบ
 
-**จุดให้ทีมตรวจ:** ขอบเขต field/เวลาเริ่มที่ยังไม่ปิดรับอัตโนมัติ, อายุ session และกติกา Origin, ลำดับ duplicate ก่อน full, roster ขั้นต่ำและ `404` ข้ามเจ้าของ, ตลอดจนกลไกทดสอบการแข่งที่นั่งสุดท้าย. หากแก้พฤติกรรมหลังอนุมัติ ให้บันทึก revision และเหตุผลก่อนเขียนโค้ดในส่วนที่กระทบ
+**จุดให้ทีมตรวจ (ปิดแล้วใน v0.2; เก็บเป็นประวัติ):** ขอบเขต field/เวลาเริ่มที่ยังไม่ปิดรับอัตโนมัติ, อายุ session และกติกา Origin, ลำดับ duplicate ก่อน full, roster ขั้นต่ำและ `404` ข้ามเจ้าของ, ตลอดจนกลไกทดสอบการแข่งที่นั่งสุดท้าย. หากแก้พฤติกรรมหลังอนุมัติ ให้บันทึก revision และเหตุผลก่อนเขียนโค้ดในส่วนที่กระทบ
 
 **บันทึกการปรับ v0.2 หลัง audit:** เพิ่มการพิสูจน์ว่า T-09 มีสอง request รอล็อกของ Event เดียวกันทั้งทางตรงหรือผ่านคิว, ทำ T-10 ด้วยข้อมูล A/B ที่ไม่ว่างและตรวจรายการ owner-scoped, ขยาย auth/CSRF negative tests, เพิ่ม README/reproducibility/evidence ใน DoD และชี้ Lab 5 R/C เป็นงานภายหลัง
 
