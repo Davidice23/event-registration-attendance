@@ -2,7 +2,7 @@
 
 **v1.0 — ตกลงโดย Davidice23 และ Khawpun124 (30 พ.ย. 2026)**. Davidice23 ตอบว่า "เห็นด้วยทั้ง 6 ข้อ" ต่อข้อตัดสินใจใน §7 และยืนยันการอนุมัติฉบับนี้ผ่าน review ของ PR ที่ merge เอกสารนี้<br>
 ฐาน: ร่าง contract F-07/F-08 ของ Davidice23 (29 พ.ย. 2026) + ข้อเสนอ 6 ข้อของ Khawpun124 · [S1-01 v0.4](../sprint-1/s1-01-product-scope-and-baseline.md) FR-07/FR-08 · [สัญญา F-05/F-06 v1.0](../sprint-2/f05-f06-contract-proposal.md) · [System-Level SDS v0.4](../sprint-1/s1-02-system-level-sds.md)<br>
-**สถานะ implementation (Final, 30 พ.ย. 2026):** implemented ผ่าน PR #69, #70 (F-07), #71 (F-08) และแก้ QA-1/QA-6 ใน #80, #83; released ใน release `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, merge 30 พ.ย. 2026; tag `d2-sec131-punice-final`; GCP revision `sbdec8d5b-00009-2h2`). ผลของ S3-AC01–AC05 และ S3-T01–T13 ดู [Traceability matrix v2.0](../sprint-2/traceability-matrix.md) (ตาราง STS ด้านล่างคือแผนตอนจัดทำ contract)<br>
+**สถานะ implementation (Final, 30 พ.ย. 2026):** implemented ผ่าน PR #69, #70 (F-07), #71 (F-08) และแก้ QA-1/QA-6 ใน #80, #83; released ใน release `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, merge 30 พ.ย. 2026; tag `d2-sec131-punice-final`; GCP revision `sbdec8d5b-00009-2h2`). ผลของ S3-AC01–AC05 และ S3-T01–T13 ดู [Traceability matrix v2.1](../sprint-2/traceability-matrix.md) (ตาราง STS ด้านล่างคือแผนตอนจัดทำ contract)<br>
 ขอบเขตไม่รวม: QR, self-check-in, import/export, การแจ้งเตือน, undo/แก้ผลเช็กชื่อ, bulk check-in และอัตราการเข้าร่วมเป็น % การเพิ่มต้องผ่าน change request
 
 ## 1. Requirements
