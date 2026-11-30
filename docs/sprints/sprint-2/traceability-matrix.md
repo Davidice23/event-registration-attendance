@@ -1,17 +1,17 @@
 # Requirements → Feature → Test → Result Traceability Matrix
 
-**Version:** v1.6 — 30 พ.ย. 2026 · ทีม TH-040 Pun&Ice; RC3 CI and manual retest results (v1.1 = staging baseline, see history below)<br>
-**Baseline ที่ประเมิน:** RC3 `release/sprint3-rc3`, application source `57258693b83dcafca82e6c4fefb9e8ae034efadf`; รวม #80 (QA-1) และ #83 (QA-6, QA-8). RC2 (`84bf412`, #81 ปิดโดยไม่ merge) เป็นหลักฐานประวัติ.<br>
-**หลักฐานการรัน:** RC3 release PR #84 ผ่าน CI [#46384523858](https://github.com/Davidice23/event-registration-attendance/actions/runs/46384523858) บน PR head `5725869` (synthetic merge ref `ab0b4f0` = `5725869` merged into `main` `fb8fea2`): unit safety 7 + client 72 + server 79, integration 69, Playwright E2E 31 — ทั้งหมดผ่าน. Manual retest บน RC3 `5725869` ด้วยฐานข้อมูล QA แยก: [RC3 manual QA](../sprint-3/rc3-manual-qa.md). ผล RC2 (CI #46320464118, [RC2 manual QA](../sprint-3/rc2-manual-qa.md)), RC1 (#79) CI #46317842207 และ #80 CI #46319414712 เป็นหลักฐานประวัติ. ทั้งหมดไม่ใช่ deployed/GCP verification. เอกสารฉบับนี้เป็น docs-only commit จึงต้องรัน CI ใหม่บน head ที่ได้.<br>
-**Release:** ยังไม่มี release/deploy ของ Sprint 2–3 จาก RC3 บน `main`; ต้องได้ approval บน head ล่าสุด และ Davidice23 ยืนยันแยกก่อน merge.
+**Version:** v2.0 Final — 30 พ.ย. 2026 · ทีม TH-040 Pun&Ice; final results for the released product (v1.6 and earlier = release-candidate history, see §8)<br>
+**Final version ที่ประเมิน:** application source `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84 merge, tag `d2-sec131-punice-final`), เหมือน RC3 `5725869` ทุกไฟล์นอก `docs/`. Final release เป็น docs-only release ต่อจาก `384dc08` (โค้ดแอปไม่เปลี่ยน); SHA/tag/revision ของ final release บันทึกหลัง deploy ใน PDF Final.<br>
+**หลักฐานการรันบน final version:** (a) deploy run [46399980844](https://github.com/Davidice23/event-registration-attendance/actions/runs/46399980844) บน push ของ `384dc08` เอง: unit safety 7 + client 72 + server 79, integration 69 — ผ่านทั้งหมด; (b) PR #84 CI [46398280406](https://github.com/Davidice23/event-registration-attendance/actions/runs/46398280406) บน merge ref `5d7b858` (parents เดียวกับ `384dc08`): unit 7 + 72 + 79, integration 69, Playwright E2E 31 — ผ่านทั้งหมด; (c) post-deploy บน GCP revision `sbdec8d5b-00009-2h2` (image digest `sha256:6d28a8b1…4c88b`): `/api/health` = `384dc08`, migration job สำเร็จ, smoke ผ่าน และ live journeys D2 Demo 1–9 (30 พ.ย. 2026); (d) manual retest คีย์บอร์ด + Windows Narrator บน RC3 [RC3 manual QA](../sprint-3/rc3-manual-qa.md) และ RC2 [RC2 manual QA](../sprint-3/rc2-manual-qa.md). ผล CI ของ RC1/RC2 (#46317842207, #46320464118) และ RC3 PR head (#46384523858) เป็นประวัติ.<br>
+**Release:** RC3 merged เข้า `main` เป็น `384dc08` (approve และ merge โดย Davidice23 หลังยืนยันแยก, 30 พ.ย. 2026); deploy run 46399980844 สำเร็จ; tag `d2-sec131-punice-final`. ทีม freeze โค้ดที่ `384dc08` สำหรับ Final. **ยังไม่มี** independent UAT บน final version (ทำหลัง final release deploy แล้ว ตามที่ Davidice23 กำหนด).
 
-**ความหมายของคอลัมน์ผล:** **PASS** = automated test ที่ระบุผ่านใน RC3 CI ข้างต้น (และ manual retest ผ่าน ถ้าแถวนั้นมี manual) · **PARTIAL** = ส่วนที่ทดสอบผ่าน แต่ยังมี gap ตามคอลัมน์ Gap · **PLANNED** = ยังไม่มีผล · **NOT IMPLEMENTED** = ยังไม่มีโค้ด. Manual retest RC2 ครอบคลุมสมัคร ยกเลิก เช็กชื่อ และฟอร์มตั้งค่า F-06 ด้วยคีย์บอร์ดและ Windows Narrator + Edge (พบ QA-8). RC3 retest roster, เช็กชื่อ และฟอร์มตั้งค่า ด้วยคีย์บอร์ดและ Narrator + Edge หลังแก้ QA-6/QA-8 (#83); ส่วน F-05 ที่ #83 ไม่แตะใช้ผล RC2 manual และ RC3 CI. ไม่ได้ทดสอบบนมือถือจริง.
+**ความหมายของคอลัมน์ผล (ตาม Final spec):** **PASS** = การตรวจที่ระบุรันบน final version แล้วผ่าน · **FAIL** = รันแล้วไม่ผ่าน · **SKIPPED** = ตั้งใจไม่รัน (ระบุเหตุผล) · **INCOMPLETE** = มีผลบางส่วน แต่ยังขาดการตรวจที่เป้าหมายกำหนด (ดูคอลัมน์ Gap). รุ่นก่อน v2.0 ใช้ PARTIAL ซึ่งตรงกับ INCOMPLETE. Manual retest RC2 ครอบคลุมสมัคร ยกเลิก เช็กชื่อ และฟอร์มตั้งค่า F-06 ด้วยคีย์บอร์ดและ Windows Narrator + Edge (พบ QA-8). RC3 retest roster, เช็กชื่อ และฟอร์มตั้งค่า ด้วยคีย์บอร์ดและ Narrator + Edge หลังแก้ QA-6/QA-8 (#83); ส่วน F-05 ที่ #83 ไม่แตะใช้ผล RC2 manual และ RC3 CI. ไม่ได้ทดสอบบนมือถือจริง.
 
 แหล่งข้อกำหนด: [S1-01 v0.7](../sprint-1/s1-01-product-scope-and-baseline.md) §3, [Sprint 1 Feature Contracts & STS](../sprint-1/s1-02-feature-contracts-and-sts.md), [สัญญา F-05/F-06 v1.0](f05-f06-contract-proposal.md) §4–§5, [สัญญา F-07/F-08 v1.0](../sprint-3/f07-f08-contract.md) §6, [System-Level SDS v0.7](../sprint-1/s1-02-system-level-sds.md), [แผน Sprint 3 v2.11](../sprint-3/plan.md), [RC3 manual QA](../sprint-3/rc3-manual-qa.md), [RC2 manual QA](../sprint-3/rc2-manual-qa.md)
 
 ## 1. Requirement-level matrix
 
-| Requirement | Feature / Sprint | AC | STS (planned) | Actual test (file → test) | Result (RC3 CI #46384523858 + RC2/RC3 manual retest) | Gap |
+| Requirement | Feature / Sprint | AC | STS (planned) | Actual test (file → test) | Final result (`384dc08`) | Gap |
 |---|---|---|---|---|---|---|
 | FR-01 Login/logout/current user | F-01 / 1 | AC-01, AC-02, AC-03 | T-01, T-02, T-03, T-13 | `server/src/auth.integration.test.ts` (login Organizer/Participant, `/me`, replace session, identical 401, expired session, logout + replay, Origin/media type); `e2e/registration.spec.ts` T-13 | PASS | — |
 | FR-02 Publish & discover | F-02 / 1 | AC-04, AC-05, AC-06, AC-13 | T-04, T-05, T-05b, T-06, T-06b | `server/src/events.integration.test.ts` T-04, T-05, T-06, T-06b; `server/src/events/service.test.ts` T-05b; `e2e/registration.spec.ts` AC-13 | PASS | — |
@@ -28,8 +28,8 @@
 | BR-05 Cutoff `registrationClosesAt ?? startsAt`; cancel/re-register; capacity ≥ ACTIVE | F-05/F-06 / 2 | S2-AC01–S2-AC04 | S2-T05, S2-T06, S2-T07 | `registrations.integration.test.ts` S2-T05 (fallback/explicit × register/cancel, ±1 ms); `deadline-capacity.test.ts`; `events-f06.integration.test.ts` | PASS | — |
 | BR-06 Publish ≥ 24 h ahead | F-02 / Lab 7 | AC-13, S2-AC07 | T-05b, T-06b, S2-T12 | `events/service.test.ts` T-05b; `events.integration.test.ts` T-06b; `deadline-capacity.test.ts` S2-AC07; `e2e/registration.spec.ts` AC-13 | PASS | — |
 | BR-07 Check-in only ACTIVE, at/after `startsAt`, idempotent, no undo; CANCELLED never checked in | F-07 / 3 | S3-AC01, S3-AC02, S3-AC03 | S3-T01, S3-T03, S3-T05, S3-T07, S3-T08, S3-T12 | `check-in-f07.integration.test.ts` S3-T01 (startsAt − 1 ms → 409, startsAt → 200), S3-T03, S3-T05, S3-T07, S3-T08 ×2 (both lock orders + no checked-in CANCELLED); `f07-migration.integration.test.ts` S3-T12 (CHECK rejects CANCELLED + checkedInAt) | PASS | — |
-| NFR-01 Persistence across restart; migration keeps data | F-02–F-07 | AC-07, S2-AC06, S3-AC01, S3-AC05 | T-12, S2-T10, S3-T02, S3-T12 | `registrations.integration.test.ts` T-12, S2-T01/T02/T04 (restart read-back); `f05-migration.integration.test.ts`; `f07-migration.integration.test.ts`; `check-in-f07.integration.test.ts` S3-T02; `e2e/check-in.spec.ts` (reload) | PARTIAL | persistence **after a GCP deploy of Sprint 2–3 not run** (candidate not deployed) |
-| NFR-02 No data leak on unauthorized requests | F-01–F-08 | AC-12, S2-AC05, S3-AC03, S3-AC04 | T-02, T-11, S2-T03, S2-T08, S3-T04, S3-T05, S3-T10 | `auth.integration.test.ts` (anonymous GET without leaking state); `events.integration.test.ts` T-11 AC-12; cancellation no-leak (`toEqual` on body); `events-f06.integration.test.ts` S2-T08; `check-in-f07.integration.test.ts` S3-T04/T05 (other owner = missing, `no-store`); `attendance-summary-f08.integration.test.ts` S3-T10 (`no-store` on every response) | PASS | — |
+| NFR-01 Persistence across restart; migration keeps data | F-02–F-07 | AC-07, S2-AC06, S3-AC01, S3-AC05 | T-12, S2-T10, S3-T02, S3-T12 | `registrations.integration.test.ts` T-12, S2-T01/T02/T04 (restart read-back); `f05-migration.integration.test.ts`; `f07-migration.integration.test.ts`; `check-in-f07.integration.test.ts` S3-T02; `e2e/check-in.spec.ts` (reload) | INCOMPLETE | automated restart/migration checks PASS on `384dc08`; on GCP, registrations created 27–29 พ.ย. (earlier revisions) are still read on revision `00009-2h2` (D2 Demo 6), but no explicit before/after check of one record across a redeploy yet — planned on the final docs-only redeploy |
+| NFR-02 No data leak on unauthorized requests | F-01–F-08 | AC-12, S2-AC05, S3-AC03, S3-AC04 | T-02, T-11, S2-T03, S2-T08, S3-T04, S3-T05, S3-T10 | `auth.integration.test.ts` (anonymous GET without leaking state); `events.integration.test.ts` T-11 AC-12; cancellation no-leak (`toEqual` on body); `events-f06.integration.test.ts` S2-T08; `check-in-f07.integration.test.ts` S3-T04/T05 (other owner = missing, `no-store`); `attendance-summary-f08.integration.test.ts` S3-T10 (`no-store` on every response) | PASS | live GCP check so far: forbidden role → 403 `FORBIDDEN` (D2 Demo 8); live unauthenticated and cross-user checks on the Sprint 2–3 endpoints are planned for the Final PDF |
 
 ## 2. Sprint 2 acceptance criteria
 
@@ -41,7 +41,7 @@
 | S2-AC04 PATCH only allowed fields, atomic, capacity ≥ ACTIVE | FR-06 | S2-T06, S2-T07, S2-T09 | #60, #62, #63, #64 | PASS | — |
 | S2-AC05 backend ownership, 404 no-leak | BR-04, NFR-02 | S2-T03, S2-T08 | #59, #60 | PASS | — |
 | S2-AC06 reads show status/time/counts; history own; roster ACTIVE | FR-03, FR-05, NFR-01 | S2-T01, S2-T04, S2-T10–T12 | #59, #60, #61, #62, #80, #83 | PASS — F-05 reads on RC2 manual (R1, C1); F-06 settings read by Narrator on RC2 (F1–F4) and RC3 (N4–N5) with focus on the outcome (K8–K9) | no real-phone check |
-| S2-AC07 BR-06 and Sprint 1 still work | BR-06 + Sprint 1 | S2-T12 | regression on every PR | PASS (full suite in run 46303942738) | no deployed regression |
+| S2-AC07 BR-06 and Sprint 1 still work | BR-06 + Sprint 1 | S2-T12 | regression on every PR | PASS (full suite on `384dc08`: runs 46399980844 and 46398280406; GCP: BR-06 rejection D2 Demo 2, Sprint 1 journeys Demos 3, 4, 8) | — |
 
 ## 3. Sprint 2 STS → actual test
 
@@ -68,7 +68,7 @@
 | S3-AC02 repeat/concurrent check-in keeps one time | FR-07, BR-07 | S3-T03, S3-T07 | #69, #70 | PASS | — |
 | S3-AC03 auth/role/owner/registration mismatch, CANCELLED, bad body rejected without leak or write | FR-07, BR-04, NFR-02 | S3-T04, S3-T05, S3-T08 | #69, #70 | PASS | — |
 | S3-AC04 summary counts ACTIVE only, matches data, zero for empty, no leak | FR-08, NFR-02 | S3-T09, S3-T10, S3-T11 | #71 `50797b9` | PASS — S3-T11 invariant `active = checkedIn + notCheckedIn` holds by construction (single-statement snapshot); the test checks bounds and final DB match; RC2 manual K2: Narrator reads the updated totals | QA-7 (not announced by itself) — not a blocker |
-| S3-AC05 migration keeps data/constraints; Sprint 1–2 no regression | FR-07, FR-08, BR-02–BR-06 | S3-T12, S3-T13 | #69 (migration) | PARTIAL — S3-T12 and S3-T13 PASS in RC3 CI #46384523858 | **No post-deploy GCP regression/persistence result yet** |
+| S3-AC05 migration keeps data/constraints; Sprint 1–2 no regression | FR-07, FR-08, BR-02–BR-06 | S3-T12, S3-T13 | #69 (migration) | PASS — S3-T12 and S3-T13 PASS on `384dc08` (runs 46399980844, 46398280406); GCP migration job `sbdec8d5b-migrate-fzfjt` applied the F-07 migration to the existing production data, and earlier registrations and events remain readable (D2 Demos 6, 9) | explicit redeploy before/after check: see NFR-01 |
 
 ## 5. Sprint 3 STS → actual test
 
@@ -105,13 +105,14 @@
 | F-08 | #67 | RED `17106dc` (CI 3 failed) → GREEN `8429295`, `f06bf30` → fixes `a8a6c2a`, `98c5460`, `d41487c` | #71 Request changes → Approve (Khawpun124, AI-assisted) | `50797b9` |
 | Register vs cancel | #55 | `e6425ac` | #73 Approve (Davidice23, no text) | `fcaf35c` |
 
-## 7. Open gaps (must be closed or reported before the final release)
+## 7. Final gaps, limitations and closed items
 
-1. **Manual QA** — RC1 found QA-1 (fixed in #80, RC2). The RC2 retest passed F-05/F-07/F-08 and found **QA-8**; QA-6 caused a wrong-roster mix-up ([RC2 manual QA](../sprint-3/rc2-manual-qa.md)). Davidice23 chose to fix both before release (#83). The RC3 retest (keyboard + Windows Narrator + Edge) confirms QA-6 and QA-8 fixed, with no new findings ([RC3 manual QA](../sprint-3/rc3-manual-qa.md)). Remaining limits: no real-phone test, no NVDA, local only (not GCP). QA-2/3/5 deferred; see [QA handoff ใน #80](https://github.com/Davidice23/event-registration-attendance/pull/80#issuecomment-7264004179).
-2. **Deployed verification** — no RC3 GCP/deployed regression or post-deploy persistence result.
-3. **Release** — RC3 (#84) is not approved/merged/deployed; no release tag or post-deploy check. Davidice23 must confirm before merging `main`.
-4. **Review evidence** — #60, #64, #69 and #73 were approved without a written review body.
-5. **Candidate CI limitation** — RC3 CI #46384523858 tested PR head `5725869` via merge ref `ab0b4f0`; this v1.6 docs commit needs a fresh CI run on the new head. A PR run does not prove deployed behavior.
+1. **Independent UAT on the final version** — not run yet. The partner team (TH-048) tests after the final release is deployed and confirmed by Davidice23; results go to the Final PDF Part D.
+2. **NFR-01 redeploy check** — INCOMPLETE until an explicit before/after check across the final docs-only redeploy.
+3. **Accessibility and devices** — no real-phone test (emulated 375 px viewport only) and no NVDA test. QA-2, QA-3, QA-5 (Low a11y) are not fixed because code is frozen at `384dc08`; QA-7 (summary totals not announced by themselves) accepted as not a blocker. See [QA handoff ใน #80](https://github.com/Davidice23/event-registration-attendance/pull/80#issuecomment-7264004179).
+4. **Workflow smoke login** — SKIPPED in deploy runs because smoke credentials are not configured; login is covered by live D2 demos and integration tests.
+5. **Review evidence** — #60, #64, #69 and #73 were approved without a written review body.
+6. **Closed in v2.0:** manual QA findings QA-1, QA-6, QA-8 fixed and retested (RC2/RC3); RC3 released to `main` and deployed with post-deploy checks (former gaps 2, 3 and 5 of v1.6).
 
 ## 8. Version history
 
@@ -125,3 +126,4 @@
 | v1.4 | 30 พ.ย. 2026 | RC2 `84bf41238d34d71e99621371ec8a662077bf8a0f` | Carries forward RC1 evidence as history; records QA-1 fix #80 and separates pending RC2 CI, manual retest and deployed verification. |
 | v1.5 | 30 พ.ย. 2026 | RC2 `84bf412`, CI-tested head `a95d4e7` | Records RC2 CI #46320464118 (S3-T13 PASS) and the RC2 manual retest (keyboard + Narrator); FR-05, FR-07, FR-08, S2-AC01, S3-AC01, S3-T06 move to PASS; F-06 tested (keyboard + Narrator) and QA-8 found; QA-6 impact assessed; QA-6/QA-8 decision, real-phone and deployed verification stay open. |
 | v1.6 | 30 พ.ย. 2026 | RC3 `5725869` | Records RC3 (#84) after QA-6/QA-8 fix #83: CI #46384523858 (S3-T13 PASS) and the RC3 manual retest (keyboard + Narrator). FR-06, S2-AC06 and S2-T11 move to PASS; FR-07/S3-T06 add the QA-6 evidence. RC2 results stay as history. Real-phone and deployed verification stay open. |
+| v2.0 | 30 พ.ย. 2026 | `main` `384dc08` (final application source) | Final matrix: results on the released version (deploy run 46399980844, PR #84 CI 46398280406, GCP post-deploy and D2 Demos 1–9); result labels follow the Final spec (PARTIAL → INCOMPLETE); S2-AC07 and S3-AC05 → PASS with deployed evidence; NFR-01 stays INCOMPLETE pending an explicit redeploy check; §7 rewritten as final gaps |
