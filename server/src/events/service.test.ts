@@ -7,7 +7,8 @@ const valid = { title: "  Workshop  ", description: " Intro ", startsAt: "2026-1
 
 describe("F-02 event input validation", () => {
   it("trims bounded strings, accepts capacity one and preserves offset timestamp", () => {
-    expect(validateCreateEvent(valid, T).value).toEqual({ title: "Workshop", description: "Intro", startsAt: valid.startsAt, location: "Hall A", capacity: 1 });
+    // Revised for F-06 (contract v1.0): an omitted registrationClosesAt is returned as null (no override).
+    expect(validateCreateEvent(valid, T).value).toEqual({ title: "Workshop", description: "Intro", startsAt: valid.startsAt, location: "Hall A", capacity: 1, registrationClosesAt: null });
   });
 
   it.each([0, -1, 1.5, "1", 2_147_483_648])("rejects invalid capacity %s", capacity => {

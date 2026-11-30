@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("getOrganizerRoster", () => {
   it("reads the owner roster through the session-authenticated endpoint", async () => {
-    const roster = [{ registrationId: "r1", participantDisplayName: "Participant A", registeredAt: "2026-11-14T03:00:00.000Z" }];
+    const roster = [{ registrationId: "r1", participantDisplayName: "Participant A", registeredAt: "2026-11-14T03:00:00.000Z", checkedInAt: null }];
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: roster }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 

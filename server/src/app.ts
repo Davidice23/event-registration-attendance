@@ -8,6 +8,14 @@ import { createPrismaClient } from "./db.js";
 import { createEventsRouter } from "./events/router.js";
 import { createRegistrationsRouter } from "./registrations/router.js";
 
+declare global {
+  namespace Express {
+    interface Request {
+      jsonBodyLength?: number;
+    }
+  }
+}
+
 export interface AppOptions {
   prisma?: PrismaClient;
   appOrigin?: string;
@@ -58,7 +66,13 @@ export function createApp(options: AppOptions = {}) {
   // CSRF & Media type guard for all mutating routes (POST/PUT/PATCH/DELETE)
   app.use(createCsrfAndMediaGuard(appOrigin));
 
-  app.use(express.json({ limit: "1mb", type: "application/json" }));
+  app.use(express.json({
+    limit: "1mb",
+    type: "application/json",
+    verify: (request, _response, body) => {
+      (request as Request).jsonBodyLength = body.byteLength;
+    },
+  }));
 
   // Attach session and current user
   app.use(createSessionMiddleware(prisma));
@@ -86,7 +100,7 @@ export function createApp(options: AppOptions = {}) {
   if (prisma) {
     app.use("/api/auth", createAuthRouter({ prisma, secureCookies }));
     app.use("/api", createEventsRouter(prisma, clock));
-    app.use("/api", createRegistrationsRouter(prisma));
+    app.use("/api", createRegistrationsRouter(prisma, clock));
   }
 
   // In a deployed container the API also serves the built client from the same origin,

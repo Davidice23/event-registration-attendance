@@ -4,7 +4,14 @@ import type { EventSummary } from "./events";
 export interface MyRegistration {
   id: string;
   registeredAt: string;
+  status: "ACTIVE" | "CANCELLED";
+  cancelledAt: string | null;
   event: EventSummary;
+}
+
+/** Only an active registration establishes that the participant is registered now. */
+export function hasActiveRegistration(registrations: MyRegistration[], eventId: string): boolean {
+  return registrations.some(registration => registration.event.id === eventId && registration.status === "ACTIVE");
 }
 
 /** Thrown when the server's answer is unknown (network failure, 5xx, unreadable body). */
@@ -58,6 +65,32 @@ export async function getMyRegistrations(): Promise<MyRegistration[]> {
   if (!response.ok) throw await readError(response);
   const payload = (await response.json()) as { data: MyRegistration[] };
   return payload.data;
+}
+
+/** Sends one cancellation only; uncertain answers must be reconciled with a fresh GET. */
+export async function cancelRegistration(registrationId: string): Promise<MyRegistration> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/my/registrations/${encodeURIComponent(registrationId)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+  } catch {
+    throw new UnknownOutcomeError();
+  }
+  if (response.status >= 500) throw new UnknownOutcomeError();
+  if (!response.ok) throw await readError(response);
+  try {
+    const payload = await response.json() as { data?: MyRegistration };
+    const data = payload.data;
+    if (!data || data.id !== registrationId || data.status !== "CANCELLED" || typeof data.cancelledAt !== "string") {
+      throw new UnknownOutcomeError();
+    }
+    return data;
+  } catch {
+    throw new UnknownOutcomeError();
+  }
 }
 
 export type RegisterOutcome =

@@ -1,10 +1,15 @@
-import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
-import type { EventSummary } from "../events/service.js";
+import { Prisma, RegistrationStatus, type PrismaClient } from "../generated/prisma/client.js";
+import { eventSummarySelect, selectedToEventSummary, toEventSummary, type EventSummary } from "../events/summary.js";
+import { effectiveRegistrationCutoff, EVENT_LOCK_TIMEOUT_MS, lockEventForUpdate } from "../events/lock.js";
 import { RegistrationError } from "./errors.js";
+
+export { EVENT_LOCK_TIMEOUT_MS } from "../events/lock.js";
 
 export interface MyRegistration {
   id: string;
   registeredAt: string;
+  status: RegistrationStatus;
+  cancelledAt: string | null;
   event: EventSummary;
 }
 
@@ -13,35 +18,32 @@ export interface RegisterForEventInput {
   participantId: string;
 }
 
-/** Upper bound a request may wait for the event row lock before PostgreSQL aborts it (55P03). */
-export const EVENT_LOCK_TIMEOUT_MS = 5_000;
+export interface CancelMyRegistrationInput {
+  registrationId: string;
+  participantId: string;
+  body: unknown;
+  bodyWasProvided: boolean;
+}
 
-const UNIQUE_REGISTRATION_CONSTRAINT = "registrations_eventId_participantId_key";
+const ACTIVE_REGISTRATION_INDEX = "registrations_active_eventId_participantId_key";
 
-type LockedEventRow = {
+function toMyRegistration(registration: {
   id: string;
-  title: string;
-  description: string;
-  startsAt: Date;
-  location: string;
-  capacity: number;
-};
-
-const eventSummarySelect = { id: true, title: true, description: true, startsAt: true, location: true, capacity: true } as const;
-
-function toEventSummary(event: LockedEventRow): EventSummary {
+  registeredAt: Date;
+  status: RegistrationStatus;
+  cancelledAt: Date | null;
+}, event: EventSummary): MyRegistration {
   return {
-    id: event.id,
-    title: event.title,
-    description: event.description,
-    startsAt: event.startsAt.toISOString(),
-    location: event.location,
-    capacity: Number(event.capacity),
+    id: registration.id,
+    registeredAt: registration.registeredAt.toISOString(),
+    status: registration.status,
+    cancelledAt: registration.cancelledAt?.toISOString() ?? null,
+    event,
   };
 }
 
-function toMyRegistration(registration: { id: string; registeredAt: Date }, event: LockedEventRow): MyRegistration {
-  return { id: registration.id, registeredAt: registration.registeredAt.toISOString(), event: toEventSummary(event) };
+function isEmptyJsonObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
 }
 
 /** The driver-adapter cause attached by @prisma/adapter-pg (`meta.driverAdapterError.cause`). */
@@ -58,7 +60,7 @@ function driverCause(error: unknown): Record<string, unknown> | undefined {
 export function isDuplicateRegistrationViolation(error: unknown): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") return false;
   const constraint = driverCause(error)?.constraint as { index?: unknown; fields?: unknown } | undefined;
-  if (constraint?.index === UNIQUE_REGISTRATION_CONSTRAINT) return true;
+  if (constraint?.index === ACTIVE_REGISTRATION_INDEX) return true;
   const fields = constraint?.fields ?? error.meta?.target;
   return Array.isArray(fields) && fields.length === 2 && fields.includes("eventId") && fields.includes("participantId");
 }
@@ -73,42 +75,41 @@ export function isTransientDatabaseError(error: unknown): boolean {
 }
 
 /**
- * Registers the session participant for an event (F-03).
- *
- * Transaction order (contract F-03 / SDS §2):
- * READ COMMITTED → lock the event row with parameterized `SELECT … FOR UPDATE` → 404 if missing →
- * duplicate check → separate COUNT after the lock → EVENT_FULL if full → insert → commit.
- * The lock serialises every registration for the same event, so two requests for the last seat
- * cannot both observe a free seat.
+ * Registers the session participant for an event (F-03/F-05).
+ * All business checks happen under the shared Event row lock; clock is sampled once after lock.
  */
-export async function registerForEvent(prisma: PrismaClient, { eventId, participantId }: RegisterForEventInput): Promise<MyRegistration> {
+export async function registerForEvent(
+  prisma: PrismaClient,
+  { eventId, participantId }: RegisterForEventInput,
+  clock: () => Date = () => new Date(),
+): Promise<MyRegistration> {
   try {
     return await prisma.$transaction(
       async tx => {
-        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${EVENT_LOCK_TIMEOUT_MS}ms'`);
-
-        const locked = await tx.$queryRaw<LockedEventRow[]>`
-          SELECT "id", "title", "description", "startsAt", "location", "capacity"
-          FROM "events"
-          WHERE "id" = ${eventId}::uuid
-          FOR UPDATE`;
-        const event = locked[0];
+        const event = await lockEventForUpdate(tx, eventId);
         if (!event) throw new RegistrationError("NOT_FOUND", "Event not found.");
 
-        const existing = await tx.registration.findUnique({
-          where: { eventId_participantId: { eventId, participantId } },
+        const now = clock();
+        const existing = await tx.registration.findFirst({
+          where: { eventId, participantId, status: RegistrationStatus.ACTIVE },
           select: { id: true },
         });
+        // Preserve the established duplicate-before-closed precedence.
         if (existing) throw new RegistrationError("ALREADY_REGISTERED", "You are already registered for this event.");
 
-        const registered = await tx.registration.count({ where: { eventId } });
-        if (registered >= event.capacity) throw new RegistrationError("EVENT_FULL", "This event is full.");
+        if (now.getTime() >= effectiveRegistrationCutoff(event).getTime()) {
+          throw new RegistrationError("REGISTRATION_CLOSED", "Registration for this event is closed.");
+        }
+
+        const activeCount = await tx.registration.count({ where: { eventId, status: RegistrationStatus.ACTIVE } });
+        if (activeCount >= event.capacity) throw new RegistrationError("EVENT_FULL", "This event is full.");
 
         const registration = await tx.registration.create({
           data: { eventId, participantId },
-          select: { id: true, registeredAt: true },
+          select: { id: true, registeredAt: true, status: true, cancelledAt: true },
         });
-        return toMyRegistration(registration, event);
+        // The new row is ACTIVE, so the post-commit ACTIVE count is the pre-insert count plus one.
+        return toMyRegistration(registration, toEventSummary(event, activeCount + 1, now));
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -118,7 +119,6 @@ export async function registerForEvent(prisma: PrismaClient, { eventId, particip
     );
   } catch (error) {
     if (error instanceof RegistrationError) throw error;
-    // The interactive transaction has already been rolled back when its callback rejects.
     if (isDuplicateRegistrationViolation(error)) {
       throw new RegistrationError("ALREADY_REGISTERED", "You are already registered for this event.");
     }
@@ -129,12 +129,80 @@ export async function registerForEvent(prisma: PrismaClient, { eventId, particip
   }
 }
 
-/** Returns only the session owner's registrations, newest first (registeredAt DESC, id DESC). */
-export async function listMyRegistrations(prisma: PrismaClient, participantId: string): Promise<MyRegistration[]> {
+/**
+ * Cancels one registration owned by the current participant. The Event lock serializes this with
+ * new registrations and capacity changes. The target is re-read after the lock to handle races.
+ */
+export async function cancelMyRegistration(
+  prisma: PrismaClient,
+  { registrationId, participantId, body, bodyWasProvided }: CancelMyRegistrationInput,
+  clock: () => Date = () => new Date(),
+): Promise<MyRegistration> {
+  try {
+    return await prisma.$transaction(
+      async tx => {
+        const initial = await tx.registration.findFirst({
+          where: { id: registrationId, participantId },
+          select: { eventId: true },
+        });
+        if (!initial) throw new RegistrationError("NOT_FOUND", "Registration not found.");
+
+        const event = await lockEventForUpdate(tx, initial.eventId);
+        if (!event) throw new RegistrationError("NOT_FOUND", "Registration not found.");
+
+        const registration = await tx.registration.findFirst({
+          where: { id: registrationId, participantId },
+          select: { id: true, registeredAt: true, status: true, cancelledAt: true },
+        });
+        if (!registration) throw new RegistrationError("NOT_FOUND", "Registration not found.");
+
+        const now = clock();
+        // Body validation intentionally follows the owner-scoped lookup and lock (no existence leak).
+        if (!bodyWasProvided || !isEmptyJsonObject(body)) {
+          throw new RegistrationError("VALIDATION_ERROR", "Request body must be an empty JSON object.");
+        }
+        if (registration.status === RegistrationStatus.CANCELLED) {
+          throw new RegistrationError("ALREADY_CANCELLED", "This registration is already cancelled.");
+        }
+        if (now.getTime() >= effectiveRegistrationCutoff(event).getTime()) {
+          throw new RegistrationError("REGISTRATION_CLOSED", "Registration for this event is closed.");
+        }
+
+        const cancelled = await tx.registration.update({
+          where: { id: registration.id },
+          data: { status: RegistrationStatus.CANCELLED, cancelledAt: now },
+          select: { id: true, registeredAt: true, status: true, cancelledAt: true },
+        });
+        const activeCount = await tx.registration.count({ where: { eventId: event.id, status: RegistrationStatus.ACTIVE } });
+        return toMyRegistration(cancelled, toEventSummary(event, activeCount, now));
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        maxWait: EVENT_LOCK_TIMEOUT_MS,
+        timeout: EVENT_LOCK_TIMEOUT_MS * 2,
+      },
+    );
+  } catch (error) {
+    if (error instanceof RegistrationError) throw error;
+    if (isTransientDatabaseError(error)) {
+      throw new RegistrationError("TEMPORARILY_UNAVAILABLE", "Cancellation is temporarily unavailable. Check My Registrations before retrying.");
+    }
+    throw error;
+  }
+}
+
+/** Returns the session owner's history, with ACTIVE first and newest records first within each status. */
+export async function listMyRegistrations(prisma: PrismaClient, participantId: string, now: Date = new Date()): Promise<MyRegistration[]> {
   const rows = await prisma.registration.findMany({
     where: { participantId },
-    orderBy: [{ registeredAt: "desc" }, { id: "desc" }],
-    select: { id: true, registeredAt: true, event: { select: eventSummarySelect } },
+    orderBy: [{ status: "asc" }, { registeredAt: "desc" }, { id: "desc" }],
+    select: {
+      id: true,
+      registeredAt: true,
+      status: true,
+      cancelledAt: true,
+      event: { select: eventSummarySelect },
+    },
   });
-  return rows.map(row => toMyRegistration(row, row.event));
+  return rows.map(row => toMyRegistration(row, selectedToEventSummary(row.event, now)));
 }

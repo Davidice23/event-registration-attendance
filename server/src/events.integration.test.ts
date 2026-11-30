@@ -225,11 +225,12 @@ describe("Sprint 1 F-02 / F-04 — Publish, Discover & Organizer Roster", () => 
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = await response.json();
     expect(body.data).toEqual([
-      { registrationId: registrations[0].id, participantDisplayName: "Participant A", registeredAt: "2026-11-14T03:00:00.000Z" },
-      { registrationId: registrations[2].id, participantDisplayName: "Participant C", registeredAt: "2026-11-14T04:00:00.000Z" },
-      { registrationId: registrations[1].id, participantDisplayName: "Participant B", registeredAt: "2026-11-14T04:00:00.000Z" },
+      { registrationId: registrations[0].id, participantDisplayName: "Participant A", registeredAt: "2026-11-14T03:00:00.000Z", checkedInAt: null },
+      { registrationId: registrations[2].id, participantDisplayName: "Participant C", registeredAt: "2026-11-14T04:00:00.000Z", checkedInAt: null },
+      { registrationId: registrations[1].id, participantDisplayName: "Participant B", registeredAt: "2026-11-14T04:00:00.000Z", checkedInAt: null },
     ]);
-    expect(Object.keys(body.data[0]).sort()).toEqual(["participantDisplayName", "registeredAt", "registrationId"]);
+    // Revised for F-07 (contract v1.0 §3 F-04 baseline change): roster entries add checkedInAt; nothing else is exposed.
+    expect(Object.keys(body.data[0]).sort()).toEqual(["checkedInAt", "participantDisplayName", "registeredAt", "registrationId"]);
     expect(JSON.stringify(body)).not.toMatch(/passwordHash|participant-a@example\.test|participant-b@example\.test|participant-c@example\.test|organizerId|email/);
 
     const empty = await get(`/api/organizer/events/${emptyEvent.id}/registrations`, cookieA);

@@ -12,16 +12,21 @@ enum Role {
   PARTICIPANT
 }
 
+enum RegistrationStatus {
+  ACTIVE
+  CANCELLED
+}
+
 model User {
-  id              String         @id @default(uuid()) @db.Uuid
-  email           String         @unique @db.VarChar(320)
-  displayName     String         @db.VarChar(120)
-  role            Role
-  passwordHash    String         @db.VarChar(255)
-  createdAt       DateTime       @default(now()) @db.Timestamptz(6)
-  sessions        Session[]
-  events          Event[]        @relation("EventOrganizer")
-  registrations   Registration[] @relation("RegistrationParticipant")
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique @db.VarChar(320)
+  displayName   String         @db.VarChar(120)
+  role          Role
+  passwordHash  String         @db.VarChar(255)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  sessions      Session[]
+  events        Event[]        @relation("EventOrganizer")
+  registrations Registration[] @relation("RegistrationParticipant")
 
   @@map("users")
 }
@@ -39,16 +44,17 @@ model Session {
 }
 
 model Event {
-  id          String         @id @default(uuid()) @db.Uuid
-  organizerId String         @db.Uuid
-  title       String         @db.VarChar(160)
-  description String         @db.Text
-  startsAt    DateTime       @db.Timestamptz(6)
-  location    String         @db.VarChar(200)
-  capacity    Int
-  createdAt   DateTime       @default(now()) @db.Timestamptz(6)
-  organizer   User           @relation("EventOrganizer", fields: [organizerId], references: [id], onDelete: Restrict)
-  registrations Registration[]
+  id                   String         @id @default(uuid()) @db.Uuid
+  organizerId          String         @db.Uuid
+  title                String         @db.VarChar(160)
+  description          String         @db.Text
+  startsAt             DateTime       @db.Timestamptz(6)
+  location             String         @db.VarChar(200)
+  capacity             Int
+  registrationClosesAt DateTime?      @db.Timestamptz(6)
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  organizer            User           @relation("EventOrganizer", fields: [organizerId], references: [id], onDelete: Restrict)
+  registrations        Registration[]
 
   @@index([organizerId])
   @@index([startsAt, id])
@@ -56,14 +62,19 @@ model Event {
 }
 
 model Registration {
-  id            String   @id @default(uuid()) @db.Uuid
-  eventId       String   @db.Uuid
-  participantId String   @db.Uuid
-  registeredAt  DateTime @default(now()) @db.Timestamptz(6)
-  event         Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  participant   User     @relation("RegistrationParticipant", fields: [participantId], references: [id], onDelete: Restrict)
+  id            String             @id @default(uuid()) @db.Uuid
+  eventId       String             @db.Uuid
+  participantId String             @db.Uuid
+  registeredAt  DateTime           @default(now()) @db.Timestamptz(6)
+  status        RegistrationStatus @default(ACTIVE)
+  cancelledAt   DateTime?          @db.Timestamptz(6)
+  // F-07: set once by the owning Organizer at or after startsAt; CHECK keeps it ACTIVE-only (SQL migration).
+  checkedInAt   DateTime?          @db.Timestamptz(6)
+  event         Event              @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  participant   User               @relation("RegistrationParticipant", fields: [participantId], references: [id], onDelete: Restrict)
 
-  @@unique([eventId, participantId])
+  // The ACTIVE-only unique index is managed by versioned SQL migration because Prisma schema
+  // does not model this predicate in the stable generator configuration used by this project.
   @@index([participantId, registeredAt, id])
   @@index([eventId, registeredAt, id])
   @@map("registrations")
