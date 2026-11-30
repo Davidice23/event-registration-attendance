@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthApiError } from "../api/auth";
 import { checkInRegistration, getAttendanceSummary, getOrganizerRoster, type AttendanceSummary, type OrganizerRosterEntry } from "../api/roster";
+import { getOrganizerEvents, type EventSummary } from "../api/events";
 import { formatBangkokDate } from "./format";
 import { useFocusAfterAction } from "./focus";
+import { findOwnedEvent, rosterDocumentTitle, rosterHeading } from "./rosterContext";
+
+type EventContext = { state: "loading" } | { state: "found"; event: EventSummary } | { state: "missing" } | { state: "error" };
 
 interface Props {
   eventId: string;
@@ -11,7 +15,8 @@ interface Props {
 
 type Feedback = { tone: "status" | "alert"; text: string };
 
-const UNCERTAIN = "ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
+const APP_TITLE = "Event Registration and Attendance"; // client/index.html <title>
+const UNCERTAIN ="ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
 
 export function AttendanceSummaryView({ summary, loading, error }: { summary: AttendanceSummary | null; loading: boolean; error: string | null }) {
   return (
@@ -56,7 +61,9 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryNotFound, setSummaryNotFound] = useState(false);
   const [rosterNotFound, setRosterNotFound] = useState(false);
+  const [eventContext, setEventContext] = useState<EventContext>({ state: "loading" });
   const summaryRequest = useRef(0);
+  const eventRequest = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -103,7 +110,31 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
     }
   }, [eventId]);
 
+  // QA-6: name the event from the organizer's own (owner-scoped) list so a wrong roster is noticed before check-in.
+  const loadEventContext = useCallback(async () => {
+    const request = ++eventRequest.current;
+    setEventContext({ state: "loading" });
+    try {
+      const event = findOwnedEvent(await getOrganizerEvents(), eventId);
+      if (request === eventRequest.current) setEventContext(event ? { state: "found", event } : { state: "missing" });
+    } catch {
+      if (request === eventRequest.current) setEventContext({ state: "error" });
+    }
+  }, [eventId]);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void loadEventContext();
+    return () => { eventRequest.current += 1; };
+  }, [loadEventContext]);
+
+  // The tab title names the event only while this roster is open; leaving restores the previous title.
+  useEffect(() => {
+    const previous = document.title;
+    return () => { document.title = previous; };
+  }, [eventId]);
+  const contextEvent = eventContext.state === "found" ? eventContext.event : null;
+  useEffect(() => { document.title = rosterDocumentTitle(contextEvent, APP_TITLE); }, [contextEvent]);
   useEffect(() => {
     void loadSummary();
     return () => { summaryRequest.current += 1; };
@@ -131,7 +162,15 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   return (
     <section className="dashboard-card" lang="th" aria-labelledby="organizer-roster-heading">
       <p className="eyebrow" lang="en">Organizer Workspace</p>
-      <h1 id="organizer-roster-heading" ref={headingRef} tabIndex={-1}>รายชื่อผู้ลงทะเบียน</h1>
+      <h1 id="organizer-roster-heading" ref={headingRef} tabIndex={-1}>{rosterHeading(contextEvent)}</h1>
+      {contextEvent && <p className="roster-event-meta">
+        เริ่ม <time dateTime={contextEvent.startsAt}>{formatBangkokDate(contextEvent.startsAt)}</time> · {contextEvent.location}
+      </p>}
+      {eventContext.state === "loading" && <p className="roster-event-meta">กำลังโหลดชื่อกิจกรรม…</p>}
+      {eventContext.state === "error" && <>
+        <p role="alert" className="login-error">โหลดชื่อกิจกรรมไม่สำเร็จ ตรวจให้แน่ใจว่าเปิดรายชื่อของกิจกรรมที่ถูกต้องก่อนเช็กชื่อ</p>
+        <button type="button" className="btn-secondary" onClick={() => void loadEventContext()}>โหลดชื่อกิจกรรมอีกครั้ง</button>
+      </>}
       <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดง เวลาที่สมัคร และสถานะเช็กชื่อของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">
         <button type="button" className="btn-secondary" onClick={onBack}>กลับไปกิจกรรมของฉัน</button>

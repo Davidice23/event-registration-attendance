@@ -296,6 +296,7 @@ h1 { max-width: 34rem; margin: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); line-he
 .event-card dd { margin: 0; }
 .btn-roster { margin-top: 1rem; }
 .roster-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.roster-event-meta { margin: 0.5rem 0 0; color: #50655c; font-weight: 600; overflow-wrap: anywhere; }
 .roster-list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .roster-entry p { margin-bottom: 0; }
 .btn-register { margin-top: 1rem; }
