@@ -16,7 +16,8 @@ interface Props {
 type Feedback = { tone: "status" | "alert"; text: string };
 
 const APP_TITLE = "Event Registration and Attendance"; // client/index.html <title>
-const UNCERTAIN ="ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
+const BLOCKED_REASON_ID = "check-in-blocked-reason";
+const UNCERTAIN = "ไม่แน่ใจว่าเช็กชื่อสำเร็จหรือไม่ จึงโหลดรายชื่อใหม่ โปรดตรวจสถานะก่อนลองอีกครั้ง";
 
 export function AttendanceSummaryView({ summary, loading, error }: { summary: AttendanceSummary | null; loading: boolean; error: string | null }) {
   return (
@@ -134,6 +135,8 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
     return () => { document.title = previous; };
   }, [eventId]);
   const contextEvent = eventContext.state === "found" ? eventContext.event : null;
+  // QA-6: check-in stays blocked until the owner's event is confirmed, so nobody checks in on an unnamed roster.
+  const checkInBlocked = contextEvent === null;
   useEffect(() => { document.title = rosterDocumentTitle(contextEvent, APP_TITLE); }, [contextEvent]);
   useEffect(() => {
     void loadSummary();
@@ -141,7 +144,7 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
   }, [loadSummary]);
 
   async function handleCheckIn(entry: OrganizerRosterEntry) {
-    if (pendingId) return;
+    if (pendingId || checkInBlocked) return;
     setPendingId(entry.registrationId);
     setFeedback(null);
     try {
@@ -166,11 +169,12 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
       {contextEvent && <p className="roster-event-meta">
         เริ่ม <time dateTime={contextEvent.startsAt}>{formatBangkokDate(contextEvent.startsAt)}</time> · {contextEvent.location}
       </p>}
-      {eventContext.state === "loading" && <p className="roster-event-meta">กำลังโหลดชื่อกิจกรรม…</p>}
+      {eventContext.state === "loading" && <p id={BLOCKED_REASON_ID} className="roster-event-meta">กำลังโหลดชื่อกิจกรรม… ยังเช็กชื่อไม่ได้จนกว่าจะโหลดเสร็จ</p>}
       {eventContext.state === "error" && <>
-        <p role="alert" className="login-error">โหลดชื่อกิจกรรมไม่สำเร็จ ตรวจให้แน่ใจว่าเปิดรายชื่อของกิจกรรมที่ถูกต้องก่อนเช็กชื่อ</p>
+        <p id={BLOCKED_REASON_ID} role="alert" className="login-error">โหลดชื่อกิจกรรมไม่สำเร็จ จึงยังเช็กชื่อไม่ได้ กรุณาโหลดชื่อกิจกรรมอีกครั้ง</p>
         <button type="button" className="btn-secondary" onClick={() => void loadEventContext()}>โหลดชื่อกิจกรรมอีกครั้ง</button>
       </>}
+      {eventContext.state === "missing" && !rosterNotFound && <p id={BLOCKED_REASON_ID} role="alert" className="login-error">ไม่พบกิจกรรมนี้ในรายการกิจกรรมของคุณ จึงเช็กชื่อไม่ได้</p>}
       <p className="intro">แสดงเฉพาะชื่อที่ใช้แสดง เวลาที่สมัคร และสถานะเช็กชื่อของกิจกรรมที่คุณเป็นเจ้าของ</p>
       <div className="roster-actions">
         <button type="button" className="btn-secondary" onClick={onBack}>กลับไปกิจกรรมของฉัน</button>
@@ -193,8 +197,9 @@ export function OrganizerRoster({ eventId, onBack }: Props) {
                   : <button
                       type="button"
                       className="btn-secondary"
-                      disabled={pendingId !== null}
+                      disabled={pendingId !== null || checkInBlocked}
                       aria-label={`เช็กชื่อ ${entry.participantDisplayName}`}
+                      aria-describedby={checkInBlocked ? BLOCKED_REASON_ID : undefined}
                       onClick={() => void handleCheckIn(entry)}
                     >
                       {pendingId === entry.registrationId ? "กำลังเช็กชื่อ…" : "เช็กชื่อ"}
