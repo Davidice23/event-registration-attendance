@@ -1,6 +1,7 @@
 # Sprint 2 — F-05/F-06 สัญญาและแผนทดสอบ v1.0
 
-สถานะ: **v1.0 — ข้อตกลงเนื้อหาหลัก; รอ Khawpun124 อนุมัติ PR #54 หลังแก้ไข**. ข้าวปุ้นยืนยันกฎและขอบเขตใน [review](https://github.com/Davidice23/event-registration-attendance/pull/54#pullrequestreview-6102739445) แต่ขอแก้ก่อน approve; การอนุมัติ PR และการ merge จะตรวจจาก GitHub ตามจริง ไม่ใช่อ้างว่าเสร็จล่วงหน้า  
+**สถานะ Final (30 พ.ย. 2026):** v1.0 อนุมัติแล้ว — Khawpun124 approve PR #54 และ merge เข้า `staging` 29 พ.ย. 2026; implemented ผ่าน PR #59–#64, #73 และ released ใน release `main` `384dc083b874fc7861ce792cb03f5fcde61017ff` (PR #84, merge 30 พ.ย. 2026; tag `d2-sec131-punice-final`; GCP revision `sbdec8d5b-00009-2h2`). ผลของ S2-AC01–AC07 และ S2-T01–T12 ทั้งหมด PASS ดู [Traceability matrix v2.0](traceability-matrix.md). ข้อความสถานะด้านล่างบันทึกตอนจัดทำ contract (ก่อน implementation) และเก็บเป็นประวัติ<br>
+สถานะ ณ จัดทำ: **v1.0 — ข้อตกลงเนื้อหาหลัก; รอ Khawpun124 อนุมัติ PR #54 หลังแก้ไข**. ข้าวปุ้นยืนยันกฎและขอบเขตใน [review](https://github.com/Davidice23/event-registration-attendance/pull/54#pullrequestreview-6102739445) แต่ขอแก้ก่อน approve; การอนุมัติ PR และการ merge จะตรวจจาก GitHub ตามจริง ไม่ใช่อ้างว่าเสร็จล่วงหน้า  
 ทีม TH-040 Pun&Ice · Event Registration and Attendance · 29 พ.ย. 2026
 
 ## 1. ฐานและขอบเขต
@@ -91,7 +92,7 @@ UI แปลจาก code/field เป็นไทย; ข้อความต
 | S2-AC06 · FR-03/FR-05/NFR-01 | ผลอ่านแสดงสถานะ/เวลา/จำนวนตามข้อ 3; ประวัติรายตนและ roster ACTIVE ถูกต้อง รวมข้อมูลก่อน migration และหลังอ่านกลับ | T01, T04, T10–T12 |
 | S2-AC07 · BR-06 และข้อเดิม | กฎเผยแพร่ล่วงหน้า 24 ชั่วโมงและ Sprint 1 ยังทำงาน ยกเว้น baseline change เรื่อง cutoff ที่บันทึกไว้ | T06, T12 |
 
-ทุกแถวด้านล่างสถานะ **PLANNED / ยังไม่ได้รัน**. ทดสอบ API/DB บน PostgreSQL แยกและใช้ fixed clock/fixture เวลาอิง `T` ตั้งแต่ RED
+ทุกแถวด้านล่างเป็นแผนตอนจัดทำ contract (**PLANNED** ณ เวลานั้น); ผลจริงทุกแถวคือ PASS ดู [Traceability matrix v2.0](traceability-matrix.md) §3. ทดสอบ API/DB บน PostgreSQL แยกและใช้ fixed clock/fixture เวลาอิง `T` ตั้งแต่ RED
 
 | ID | ระดับ | อินพุต/สถานการณ์ | ผลที่คาดและสิ่งที่ต้องตรวจ |
 |---|---|---|---|
@@ -125,17 +126,17 @@ UI แปลจาก code/field เป็นไทย; ข้อความต
 4. ก่อน merge main ขอ David ยืนยัน PR, head SHA, CI และผลประสานทีมคู่; push main เรียก deploy pipeline อัตโนมัติ ตรวจ migration compatibility/วิธี recovery ก่อน release และอย่าอ้างว่า rollback image ย้อน schema ได้
 5. เก็บ accepted Sprint 2 release SHA/tag, CI run, deploy run, revision/digest และ smoke/persistence โดยไม่แตะหลักฐาน Lab 5 ก่อนรวมงาน Sprint 3 F-07/F-08
 
-### แผน concurrency ที่ยังต้องทำ
+### แผน concurrency (ผลปัจจุบัน: ครบและผ่านทั้งสามคู่)
 
-Khawpun รับสองคู่ในส่วน F-06 ตามข้อความรีวิว; David เป็นเจ้าของที่เสนอตามแผนสำหรับ F-05. ยังไม่มีผลรันของทั้งสามคู่
+**ผลปัจจุบัน (Final):** ทั้งสามคู่ทำและผ่านแล้ว — สมัครชนลด capacity S2-T09 (#63), ยกเลิกชนลด capacity (#64), สมัครชนยกเลิก ×2 (#73; โอนให้ Khawpun124 ตามแผน Sprint 3 v2); ผลรันบน final version ดู [Traceability matrix v2.0](traceability-matrix.md) (BR-03, S2-T09). ข้อความต่อไปนี้ในส่วนนี้คือแผนเดิมตอนจัดทำ contract: Khawpun รับสองคู่ในส่วน F-06 ตามข้อความรีวิว; David เป็นเจ้าของที่เสนอตามแผนสำหรับ F-05. ณ เวลานั้นยังไม่มีผลรันของทั้งสามคู่
 
 | คู่ | เจ้าของ | เป้าหมาย | สถานะ |
 |---|---|---|---|
-| สมัครชนลด capacity | Khawpun124 (F-06) | checkpoint D2 | Planned — กลุ่มแรกของ S2-T09 |
-| สมัครชนยกเลิก | Davidice23 (F-05) | 6 ธ.ค. 2026 | Planned — ยังไม่ครอบคลุมในกลุ่มแรก |
-| ยกเลิกชนลด capacity | Khawpun124 (F-06) | 6 ธ.ค. 2026 | Planned — ยังไม่ครอบคลุมในกลุ่มแรก |
+| สมัครชนลด capacity | Khawpun124 (F-06) | checkpoint D2 | Done — PR #63 |
+| สมัครชนยกเลิก | Davidice23 (F-05) | 6 ธ.ค. 2026 | Done — PR #73 (ทำโดย Khawpun124) |
+| ยกเลิกชนลด capacity | Khawpun124 (F-06) | 6 ธ.ค. 2026 | Done — PR #64 |
 
-ตั้งเป้า 6 ธ.ค. เพื่อเหลือเวลาตรวจและแก้ก่อน Final Delivery 13 ธ.ค. 2026; หากเลื่อนให้แก้แผนและสถานะตามจริง
+(แผนเดิม) ตั้งเป้า 6 ธ.ค. เพื่อเหลือเวลาตรวจและแก้ก่อน Final Delivery 13 ธ.ค. 2026 — เสร็จจริง 29–30 พ.ย. 2026
 
 ## 6. นิยามเสร็จและหลักฐาน Deliverable 2
 
