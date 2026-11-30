@@ -1,5 +1,7 @@
 # Manual QA: Sprint 2/3 release candidates (RC1 → RC2)
 
+> **หลักฐานของรอบ RC1/RC2 เท่านั้น.** RC2 (#81) ปิดโดยไม่ merge และแทนด้วย RC3 (#84, `5725869`) หลังแก้ QA-6/QA-8 ใน #83; ผล RC3 อยู่ใน [RC3 manual QA](rc3-manual-qa.md). การตัดสินใน §4: Davidice23 เลือกทาง A.
+
 **ผู้ทดสอบ:** Khawpun124 (รับช่วงจาก Davidice23 ตามคำขอใน #79), ร่วมกับ AI assistant (Claude) ซึ่งเตรียม environment,
 ทดสอบ keyboard/focus ใน built-in browser และตรวจฐานข้อมูล · **วันที่:** 30 พ.ย. 2026<br>
 **ขอบเขต:** ทดสอบบนเครื่องเท่านั้น ด้วยฐานข้อมูล PostgreSQL ของ QA ที่แยกจากของจริง (container แยก, ผู้ใช้สังเคราะห์
