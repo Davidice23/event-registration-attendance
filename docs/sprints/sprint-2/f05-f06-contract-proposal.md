@@ -126,9 +126,9 @@ UI แปลจาก code/field เป็นไทย; ข้อความต
 4. ก่อน merge main ขอ David ยืนยัน PR, head SHA, CI และผลประสานทีมคู่; push main เรียก deploy pipeline อัตโนมัติ ตรวจ migration compatibility/วิธี recovery ก่อน release และอย่าอ้างว่า rollback image ย้อน schema ได้
 5. เก็บ accepted Sprint 2 release SHA/tag, CI run, deploy run, revision/digest และ smoke/persistence โดยไม่แตะหลักฐาน Lab 5 ก่อนรวมงาน Sprint 3 F-07/F-08
 
-### แผน concurrency ที่ยังต้องทำ
+### แผน concurrency (ผลปัจจุบัน: ครบและผ่านทั้งสามคู่)
 
-Khawpun รับสองคู่ในส่วน F-06 ตามข้อความรีวิว; David เป็นเจ้าของที่เสนอตามแผนสำหรับ F-05. ยังไม่มีผลรันของทั้งสามคู่
+**ผลปัจจุบัน (Final):** ทั้งสามคู่ทำและผ่านแล้ว — สมัครชนลด capacity S2-T09 (#63), ยกเลิกชนลด capacity (#64), สมัครชนยกเลิก ×2 (#73; โอนให้ Khawpun124 ตามแผน Sprint 3 v2); ผลรันบน final version ดู [Traceability matrix v2.0](traceability-matrix.md) (BR-03, S2-T09). ข้อความต่อไปนี้ในส่วนนี้คือแผนเดิมตอนจัดทำ contract: Khawpun รับสองคู่ในส่วน F-06 ตามข้อความรีวิว; David เป็นเจ้าของที่เสนอตามแผนสำหรับ F-05. ณ เวลานั้นยังไม่มีผลรันของทั้งสามคู่
 
 | คู่ | เจ้าของ | เป้าหมาย | สถานะ |
 |---|---|---|---|
@@ -136,7 +136,7 @@ Khawpun รับสองคู่ในส่วน F-06 ตามข้อค
 | สมัครชนยกเลิก | Davidice23 (F-05) | 6 ธ.ค. 2026 | Done — PR #73 (ทำโดย Khawpun124) |
 | ยกเลิกชนลด capacity | Khawpun124 (F-06) | 6 ธ.ค. 2026 | Done — PR #64 |
 
-ตั้งเป้า 6 ธ.ค. เพื่อเหลือเวลาตรวจและแก้ก่อน Final Delivery 13 ธ.ค. 2026; หากเลื่อนให้แก้แผนและสถานะตามจริง
+(แผนเดิม) ตั้งเป้า 6 ธ.ค. เพื่อเหลือเวลาตรวจและแก้ก่อน Final Delivery 13 ธ.ค. 2026 — เสร็จจริง 29–30 พ.ย. 2026
 
 ## 6. นิยามเสร็จและหลักฐาน Deliverable 2
 

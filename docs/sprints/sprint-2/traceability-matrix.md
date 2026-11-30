@@ -7,7 +7,7 @@
 
 **ความหมายของคอลัมน์ผล (ตาม Final spec):** **PASS** = การตรวจที่ระบุรันบน final version แล้วผ่าน · **FAIL** = รันแล้วไม่ผ่าน · **SKIPPED** = ตั้งใจไม่รัน (ระบุเหตุผล) · **INCOMPLETE** = มีผลบางส่วน แต่ยังขาดการตรวจที่เป้าหมายกำหนด (ดูคอลัมน์ Gap). รุ่นก่อน v2.0 ใช้ PARTIAL ซึ่งตรงกับ INCOMPLETE. Manual retest RC2 ครอบคลุมสมัคร ยกเลิก เช็กชื่อ และฟอร์มตั้งค่า F-06 ด้วยคีย์บอร์ดและ Windows Narrator + Edge (พบ QA-8). RC3 retest roster, เช็กชื่อ และฟอร์มตั้งค่า ด้วยคีย์บอร์ดและ Narrator + Edge หลังแก้ QA-6/QA-8 (#83); ส่วน F-05 ที่ #83 ไม่แตะใช้ผล RC2 manual และ RC3 CI. ไม่ได้ทดสอบบนมือถือจริง.
 
-แหล่งข้อกำหนด: [S1-01 v0.7](../sprint-1/s1-01-product-scope-and-baseline.md) §3, [Sprint 1 Feature Contracts & STS](../sprint-1/s1-02-feature-contracts-and-sts.md), [สัญญา F-05/F-06 v1.0](f05-f06-contract-proposal.md) §4–§5, [สัญญา F-07/F-08 v1.0](../sprint-3/f07-f08-contract.md) §6, [System-Level SDS v0.7](../sprint-1/s1-02-system-level-sds.md), [แผน Sprint 3 v2.11](../sprint-3/plan.md), [RC3 manual QA](../sprint-3/rc3-manual-qa.md), [RC2 manual QA](../sprint-3/rc2-manual-qa.md)
+แหล่งข้อกำหนด: [S1-01 v1.0](../sprint-1/s1-01-product-scope-and-baseline.md) §3, [Sprint 1 Feature Contracts & STS](../sprint-1/s1-02-feature-contracts-and-sts.md), [สัญญา F-05/F-06 v1.0](f05-f06-contract-proposal.md) §4–§5, [สัญญา F-07/F-08 v1.0](../sprint-3/f07-f08-contract.md) §6, [System-Level SDS v1.0](../sprint-1/s1-02-system-level-sds.md), [แผน Sprint 3 v2.12](../sprint-3/plan.md), [RC3 manual QA](../sprint-3/rc3-manual-qa.md), [RC2 manual QA](../sprint-3/rc2-manual-qa.md)
 
 ## 1. Requirement-level matrix
 
